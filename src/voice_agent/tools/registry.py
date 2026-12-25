@@ -25,6 +25,8 @@ class Tool:
     parameters: dict[str, Any]
     handler: Callable[..., Awaitable[ToolResult]]
     writes: bool = False
+    # Names of the top-level values in the result, for checking workflows that use them.
+    provides: tuple[str, ...] = ()
 
 
 class ToolRegistry:
@@ -37,9 +39,6 @@ class ToolRegistry:
             if tool.name in self._tools:
                 raise ValueError(f"tool '{tool.name}' is registered twice")
             self._tools[tool.name] = tool
-
-    def names(self, writes: bool) -> list[str]:
-        return [tool.name for tool in self._tools.values() if tool.writes == writes]
 
     def get(self, name: str) -> Tool:
         return self._tools[name]

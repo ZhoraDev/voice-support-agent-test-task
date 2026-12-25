@@ -21,11 +21,11 @@ async def test_call_returns_the_result():
     assert (await ToolRegistry([tool()]).call("lookup", {"id": "7"})).data == {"id": "7"}
 
 
-def test_only_read_only_tools_are_offered_to_the_graph():
-    registry = ToolRegistry([tool("lookup"), tool("delete", writes=True)])
-
-    assert registry.names(writes=False) == ["lookup"]
-    assert registry.names(writes=True) == ["delete"]
+async def test_support_tools_return_what_they_declare():
+    for item, args in zip(
+        support_tools(delay=0), ({"customer_id": "C-100"}, {"subscription_id": "S-1"}), strict=True
+    ):
+        assert set((await item.handler(**args)).data) == set(item.provides)
 
 
 def test_two_tools_cannot_share_a_name():

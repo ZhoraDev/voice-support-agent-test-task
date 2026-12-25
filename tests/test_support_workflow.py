@@ -37,7 +37,7 @@ def runner(registry) -> WorkflowRunner:
 
     handlers = {"rewrite": nothing, "retrieve": nothing, "tool": tool_node(registry)}
     path = Settings().workflows_dir / "support.yaml"
-    spec = load_workflow(path, {*handlers, "respond"}, registry.names(writes=False))
+    spec = load_workflow(path, {*handlers, "respond"}, support_tools(), {"customer_id"})
     return WorkflowRunner(spec, handlers)
 
 

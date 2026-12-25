@@ -34,13 +34,13 @@ def rewrites():
 
 @pytest.fixture
 def make_agent(rewrites):
-    def make(retriever=None) -> SupportAgent:
+    def make(retriever=None, complete=rewrites, **options) -> SupportAgent:
         if retriever is None:
             embedder = KeywordEmbedder("domain", "plan", "refund")
             chunks = split_articles(ARTICLES)
             vectors = embedder.embed_documents([chunk.text for chunk in chunks])
             retriever = HybridRetriever(ARTICLES, chunks, vectors, embedder)
-        return create_agent(Settings(), retriever, complete=rewrites)
+        return create_agent(Settings(), retriever, complete, **options)
 
     return make
 
@@ -118,6 +118,18 @@ async def test_partial_transcript_starts_the_rewrite_early(make_agent, rewrites)
 
         await session.run(user_input="Can I get a refund?")
     assert len(rewrites.prompts) == 1
+
+
+async def test_slow_rewrite_does_not_cost_the_documentation(make_agent, rewrites):
+    async def hung(system, user):
+        await asyncio.sleep(60)
+
+    llm = ScriptedLLM("No, that is final.")
+    async with AgentSession(llm=llm) as session:
+        await session.start(make_agent(complete=hung, rewrite_timeout=60), capture_run=True)
+        await asyncio.wait_for(session.run(user_input="Can I get a refund for my domain?"), 5)
+
+    assert "Domains are final sale." in context_before_question(llm.requests[0])
 
 
 async def test_search_failure_is_admitted_instead_of_ending_the_call(make_agent):

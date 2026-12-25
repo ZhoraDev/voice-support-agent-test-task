@@ -35,7 +35,7 @@ class WorkflowRunner:
         self._handlers = handlers
 
     async def run(self, state: TurnState) -> None:
-        """Fill the state node by node. A failed node ends the walk, so the reply can admit it."""
+        """Fill the state node by node. A failure is noted for the reply, and the walk goes on."""
         name = self._spec.start
         while (node := self._spec.nodes[name]).type != RESPOND:
             started = time.perf_counter()
@@ -45,7 +45,6 @@ class WorkflowRunner:
             except Exception:
                 logger.warning("workflow node '%s' failed", name, exc_info=True)
                 state.failures.append(name)
-                return
             finally:
                 state.timings[name] = time.perf_counter() - started
             name = _next_node(node, state)

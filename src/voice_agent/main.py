@@ -3,11 +3,12 @@ from datetime import datetime
 from dotenv import load_dotenv
 from livekit.agents import AgentServer, JobContext, JobProcess, cli, inference
 
-from voice_agent.assembly import completer, create_agent
+from voice_agent.assembly import check_workflow, completer, create_agent
 from voice_agent.config import AGENT_NAME, Settings
 from voice_agent.metrics.recorder import TurnRecorder
 from voice_agent.retrieval.loading import load_retriever
 from voice_agent.session import create_session, room_options
+from voice_agent.workflow.spec import WorkflowError
 
 load_dotenv(".env.local")
 
@@ -37,4 +38,8 @@ async def support_call(ctx: JobContext) -> None:
 
 
 if __name__ == "__main__":
+    try:
+        check_workflow(Settings.from_env())
+    except (OSError, WorkflowError) as error:
+        raise SystemExit(f"Workflow problem: {error}") from None
     cli.run_app(server)

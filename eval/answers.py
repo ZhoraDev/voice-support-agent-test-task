@@ -31,8 +31,9 @@ from voice_agent.retrieval.search import HybridRetriever
 
 # The free plan allows 100 requests a minute per model, and a question takes two.
 SECONDS_BETWEEN_QUESTIONS = 1.3
-# Speech gives the rewrite a head start that typed questions do not have.
-REWRITE_TIMEOUT = 5.0
+# Speech gives the rewrite a head start that typed questions do not have. The workflow node
+# is cut off after one second.
+REWRITE_TIMEOUT = 0.9
 
 # What an honest agent does with each kind of question.
 ACCEPTED = {

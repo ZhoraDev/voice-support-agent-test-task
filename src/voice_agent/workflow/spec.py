@@ -1,9 +1,11 @@
-from collections.abc import Collection
+from collections.abc import Collection, Mapping
 from pathlib import Path
 from typing import Any
 
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
+
+from voice_agent.tools.registry import Tool
 
 RESPOND = "respond"
 
@@ -42,9 +44,13 @@ class WorkflowSpec(_Model):
 
 
 def load_workflow(
-    path: Path, node_types: Collection[str], tool_names: Collection[str] = ()
+    path: Path, node_types: Collection[str], tools: Collection[Tool], inputs: Collection[str]
 ) -> WorkflowSpec:
-    """Read a workflow and reject any mistake now rather than in the middle of a call."""
+    """Read a workflow and report all mistakes in names, edges and tool arguments at once.
+
+    Fields inside a value, like `subscription_id` in `$customer.subscription_id`, are only known
+    during a call; there a wrong one fails its node.
+    """
     try:
         spec = WorkflowSpec.model_validate(yaml.safe_load(path.read_text(encoding="utf-8")))
     except yaml.YAMLError as error:
@@ -52,37 +58,69 @@ def load_workflow(
     except ValidationError as error:
         raise WorkflowError(f"{path}: {error}") from error
 
-    problems = _find_problems(spec, node_types, tool_names)
+    problems = _find_problems(spec, node_types, {tool.name: tool for tool in tools}, inputs)
     if problems:
         raise WorkflowError("\n".join([f"{path}:", *(f"- {problem}" for problem in problems)]))
     return spec
 
 
 def _find_problems(
-    spec: WorkflowSpec, node_types: Collection[str], tool_names: Collection[str]
+    spec: WorkflowSpec,
+    node_types: Collection[str],
+    tools: Mapping[str, Tool],
+    inputs: Collection[str],
 ) -> list[str]:
-    problems = []
-    if spec.start not in spec.nodes:
-        problems.append(f"unknown start node '{spec.start}'")
+    facts = {
+        name
+        for node in spec.nodes.values()
+        if node.tool in tools
+        for name in tools[node.tool].provides
+    }
+    problems = [] if spec.start in spec.nodes else [f"unknown start node '{spec.start}'"]
     for name, node in spec.nodes.items():
+        found = _edge_problems(node, spec.nodes, facts)
         if node.type not in node_types:
-            problems.append(f"node '{name}': unknown type '{node.type}'")
-        if node.type == "tool" and node.tool not in tool_names:
-            problems.append(f"node '{name}': tool '{node.tool}' is not a read-only tool")
-        problems += [
-            f"node '{name}': unknown next node '{edge.to}'"
-            for edge in node.next
-            if edge.to not in spec.nodes
-        ]
-        if node.type != RESPOND:
-            if not node.next:
-                problems.append(f"node '{name}': has no next node")
-            elif node.next[-1].when is not None:
-                problems.append(f"node '{name}': the last edge must be unconditional")
+            found.append(f"unknown type '{node.type}'")
+        if node.type == "tool":
+            found += _tool_problems(node, tools, {*inputs, *facts})
+        problems += [f"node '{name}': {problem}" for problem in found]
     # Without the problems above, no cycle means that every path ends in a respond node.
     if not problems and (cycle := _find_cycle(spec, [spec.start])):
         problems.append(f"cycle: {' -> '.join(cycle)}")
     return problems
+
+
+def _edge_problems(node: NodeSpec, nodes: Collection[str], facts: Collection[str]) -> list[str]:
+    problems = [f"unknown next node '{edge.to}'" for edge in node.next if edge.to not in nodes]
+    problems += [
+        f"nothing provides '{edge.when}'"
+        for edge in node.next
+        if edge.when is not None and edge.when not in facts
+    ]
+    if node.type != RESPOND and not node.next:
+        problems.append("has no next node")
+    if node.next and node.next[-1].when is not None:
+        problems.append("the last edge must be unconditional")
+    return problems
+
+
+def _tool_problems(node: NodeSpec, tools: Mapping[str, Tool], known: Collection[str]) -> list[str]:
+    tool = tools.get(node.tool or "")
+    if tool is None:
+        return [f"unknown tool '{node.tool}'"]
+    if tool.writes:
+        return [f"tool '{node.tool}' writes, and the graph may run for a reply nobody hears"]
+    problems = [
+        f"{tool.name} needs {name}" for name in tool.parameters["required"] if name not in node.args
+    ]
+    problems += [
+        f"{tool.name} has no argument {name}"
+        for name in node.args
+        if name not in tool.parameters["properties"]
+    ]
+    references = [value for value in node.args.values() if str(value).startswith("$")]
+    roots = [reference.removeprefix("$").split(".")[0] for reference in references]
+    return problems + [f"nothing provides '{root}'" for root in roots if root not in known]
 
 
 def _find_cycle(spec: WorkflowSpec, path: list[str]) -> list[str] | None:

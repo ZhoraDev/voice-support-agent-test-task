@@ -11,7 +11,19 @@ from voice_agent.tools.support import support_tools
 from voice_agent.tools.tickets import TicketDesk
 from voice_agent.workflow.nodes import retrieve_node, rewrite_node, tool_node
 from voice_agent.workflow.runner import WorkflowRunner
-from voice_agent.workflow.spec import RESPOND, load_workflow
+from voice_agent.workflow.spec import RESPOND, WorkflowSpec, load_workflow
+
+_NODE_TYPES = {"rewrite", "retrieve", "tool", RESPOND}
+
+
+def check_workflow(settings: Settings) -> WorkflowSpec:
+    """Load the selected workflow; run at startup, so that a mistake never reaches a caller."""
+    return load_workflow(
+        settings.workflows_dir / f"{settings.workflow}.yaml",
+        _NODE_TYPES,
+        support_tools(),
+        inputs={"customer_id"},
+    )
 
 
 def create_agent(
@@ -21,24 +33,22 @@ def create_agent(
     rewrite_timeout: float = 0.1,
 ) -> SupportAgent:
     desk = TicketDesk(lambda read_out: heard_and_answered(agent.session.history, read_out))
-    registry = ToolRegistry([*support_tools(), *desk.tools()])
+    graph_tools, model_tools = support_tools(), desk.tools()
+    registry = ToolRegistry([*graph_tools, *model_tools])
     rewriter = QueryRewriter(complete, rewrite_timeout)
-    handlers = {
-        "rewrite": rewrite_node(rewriter),
-        "retrieve": retrieve_node(retriever),
-        "tool": tool_node(registry),
-    }
-    # The graph may run for a reply that is thrown away, so it only gets tools without side effects.
-    spec = load_workflow(
-        settings.workflows_dir / f"{settings.workflow}.yaml",
-        node_types={*handlers, RESPOND},
-        tool_names=registry.names(writes=False),
+    runner = WorkflowRunner(
+        check_workflow(settings),
+        {
+            "rewrite": rewrite_node(rewriter),
+            "retrieve": retrieve_node(retriever),
+            "tool": tool_node(registry),
+        },
     )
     agent = SupportAgent(
-        WorkflowRunner(spec, handlers),
+        runner,
         rewriter,
         inputs={"customer_id": settings.customer_id},
-        tools=as_function_tools(registry, registry.names(writes=True)),
+        tools=as_function_tools(registry, [tool.name for tool in model_tools]),
     )
     return agent
 

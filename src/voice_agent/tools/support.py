@@ -29,12 +29,14 @@ def support_tools(delay: float = 0.15) -> list[Tool]:
             "Find a customer in the CRM.",
             _one_string("customer_id"),
             lookup_customer,
+            provides=("customer",),
         ),
         Tool(
             "get_subscription",
             "Get the plan and purchase date of a subscription from the billing API.",
             _one_string("subscription_id"),
             get_subscription,
+            provides=("subscription",),
         ),
     ]
 
