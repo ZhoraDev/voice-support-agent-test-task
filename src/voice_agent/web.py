@@ -10,7 +10,8 @@ from livekit import api
 
 from voice_agent.config import AGENT_NAME, Settings
 
-HOST = "127.0.0.1"  # Tokens are issued without a login, so only this computer may ask for them.
+# Tokens are issued without a login, so by default only this computer may ask for them.
+DEFAULT_HOST = "127.0.0.1"
 DEFAULT_PORT = 8090
 
 
@@ -49,4 +50,8 @@ async def issue_token(_: web.Request) -> web.Response:
 
 if __name__ == "__main__":
     load_dotenv(".env.local")
-    web.run_app(create_app(), host=HOST, port=int(os.getenv("PORT", DEFAULT_PORT)))
+    web.run_app(
+        create_app(),
+        host=os.getenv("HOST", DEFAULT_HOST),
+        port=int(os.getenv("PORT", DEFAULT_PORT)),
+    )

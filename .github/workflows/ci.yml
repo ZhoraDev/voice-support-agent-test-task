@@ -18,3 +18,17 @@ jobs:
       - run: uv run ruff check
       - run: uv run ruff format --check
       - run: uv run pytest --cov
+
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - run: docker build --tag voice-support-agent .
+      - name: Search works in the image without a network
+        run: >
+          docker run --rm --network none voice-support-agent python -c
+          "from voice_agent.config import Settings;
+          from voice_agent.retrieval.loading import load_retriever;
+          settings = Settings();
+          retriever = load_retriever(settings.kb_dir, settings.embedding_model);
+          assert retriever.search('refund for my domain')"

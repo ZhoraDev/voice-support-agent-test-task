@@ -1,0 +1,29 @@
+# docker compose up --build, then open http://127.0.0.1:8090
+x-app: &app
+  build: .
+  image: voice-support-agent
+  env_file: .env.local
+
+services:
+  agent:
+    <<: *app
+    volumes: [runs:/app/runs]
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request as r; r.urlopen('http://localhost:8081')"]
+      interval: 5s
+      timeout: 5s
+      start_period: 90s
+
+  web:
+    <<: *app
+    command: python -m voice_agent.web
+    environment:
+      HOST: 0.0.0.0
+      PORT: 8090
+    # The page issues access tokens without a login, so it is published to this computer only.
+    ports: ["127.0.0.1:${PORT:-8090}:8090"]
+    depends_on:
+      agent: { condition: service_healthy }
+
+volumes:
+  runs:

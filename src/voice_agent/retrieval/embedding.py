@@ -5,6 +5,8 @@ from typing import Protocol
 import numpy as np
 from fastembed import TextEmbedding
 
+from voice_agent.config import Settings
+
 
 class Embedder(Protocol):
     """Returns unit vectors, so a dot product is the cosine similarity."""
@@ -34,3 +36,8 @@ class FastEmbedder:
 
 def _normalize(vectors: np.ndarray) -> np.ndarray:
     return vectors / np.linalg.norm(vectors, axis=-1, keepdims=True)
+
+
+if __name__ == "__main__":
+    # Download the model ahead of time, for example while building an image.
+    FastEmbedder(Settings().embedding_model)

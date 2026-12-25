@@ -1,0 +1,9 @@
+# Only what the image needs, so that secrets and local files can never end up in it.
+*
+!pyproject.toml
+!uv.lock
+!src
+!kb
+!workflows
+!web
+**/__pycache__

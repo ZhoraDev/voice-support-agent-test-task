@@ -9,31 +9,31 @@ Built on [LiveKit Agents](https://docs.livekit.io/agents/). The knowledge base i
 
 ## Run it
 
-You need [uv](https://docs.astral.sh/uv/getting-started/installation/) and a free [LiveKit Cloud](https://cloud.livekit.io) project. LiveKit is the only account: speech, language and voice models all run through LiveKit Inference with the same key.
+You need [Docker](https://docs.docker.com/get-started/get-docker/) and a free [LiveKit Cloud](https://cloud.livekit.io) project. LiveKit is the only account: speech, language and voice models all run through LiveKit Inference with the same key.
 
-1. Install the dependencies. uv also installs Python 3.12 if it is missing.
+1. Copy `.env.example` to `.env.local` and fill in the URL, key and secret from your project's **Settings → API keys**.
 
-   ```shell
-   uv sync
-   ```
-
-2. Copy `.env.example` to `.env.local` and fill in the URL, key and secret from your project's **Settings → API keys**.
-
-3. Start the agent and wait for `registered worker`. The first start downloads a 190 MB embedding model.
+2. Build and start everything. The first build takes a few minutes, because it downloads a 190 MB embedding model into the image.
 
    ```shell
-   uv run python -m voice_agent.main start
+   docker compose up --build
    ```
 
-4. In a second terminal, start the web page and open <http://127.0.0.1:8090>.
+3. Open <http://127.0.0.1:8090>. Press **Talk** and speak, or type a question. A headset works best.
 
-   ```shell
-   uv run python -m voice_agent.web
-   ```
+If port 8090 is taken, set `PORT` in your shell before step 2.
 
-Press **Talk** and speak, or type a question. A headset works best.
+### Without Docker
 
-To talk in the terminal instead, run `uv run python -m voice_agent.main console`; no web page is needed.
+Install [uv](https://docs.astral.sh/uv/getting-started/installation/), which also installs Python 3.12 if it is missing, and fill in `.env.local` as above. Then run the agent and the web page in two terminals:
+
+```shell
+uv sync
+uv run python -m voice_agent.main start   # wait for "registered worker"
+uv run python -m voice_agent.web
+```
+
+To talk in the terminal instead of the browser, run `uv run python -m voice_agent.main console`.
 
 ## Things to try
 
@@ -48,27 +48,29 @@ To talk in the terminal instead, run `uv run python -m voice_agent.main console`
 
 ### The support workflow
 
-By default the agent searches the documentation and answers. The `support` workflow also looks the caller up in a CRM and a billing API (both are stand-ins), so the same question gets a different answer:
+By default the agent searches the documentation and answers. The `support` workflow also looks the caller up in a CRM and a billing API (both are stand-ins), so the same question gets a different answer. Add this to `.env.local` and start the agent again. With Docker, use `docker compose up`, because `restart` keeps the old settings:
 
-```shell
-WORKFLOW=support CUSTOMER_ID=C-100 uv run python -m voice_agent.main start   # bought 5 days ago
-WORKFLOW=support CUSTOMER_ID=C-200 uv run python -m voice_agent.main start   # bought 40 days ago
+```
+WORKFLOW=support
+CUSTOMER_ID=C-200
 ```
 
-In PowerShell, set the variables first: `$env:WORKFLOW = "support"; $env:CUSTOMER_ID = "C-200"`. Then ask "Can I still get a refund for my plan?". The workflow itself is [workflows/support.yaml](workflows/support.yaml).
+`C-200` bought a plan 40 days ago, and `C-100` bought one 5 days ago. Then ask "Can I still get a refund for my plan?". The workflow itself is [workflows/support.yaml](workflows/support.yaml).
 
 ## Settings
 
-Set these in the environment or in `.env.local`.
+Set these in `.env.local` and start the agent again.
 
 | Variable | Default | Meaning |
 |---|---|---|
 | `WORKFLOW` | `default` | A file name from `workflows/` |
 | `CUSTOMER_ID` | `C-100` | The caller, for the support workflow |
 | `STT_MODEL`, `LLM_MODEL`, `TTS_MODEL` | see [config.py](src/voice_agent/config.py) | Any LiveKit Inference model |
-| `PORT` | `8090` | Port of the web page |
+| `PORT` | `8090` | Port of the web page. With Docker, set it in the shell |
 
 ## Tests and evaluation
+
+The tests and evaluations run with uv, outside Docker.
 
 | Command | What it checks | Cost |
 |---|---|---|
@@ -77,7 +79,7 @@ Set these in the environment or in `.env.local`.
 | `uv run pytest -m live` | Key conversations with the real models | A few cents |
 | `uv run python -m eval.answers` | Answers to 183 questions, graded by a second model | About $0.40 |
 | `WORKFLOW=support lk agent simulate audio --scenarios eval/calls.yaml src/voice_agent/main.py` | Spoken calls with interruptions; needs the [LiveKit CLI](https://docs.livekit.io/intro/basics/cli/) | 60 free turns a month, plus a few cents |
-| `uv run python -m voice_agent.metrics.report` | Latency per stage for the calls you made, from `runs/` | Free |
+| `uv run python -m voice_agent.metrics.report` | Latency per stage for the calls you made. With Docker: `docker compose exec agent python -m voice_agent.metrics.report` | Free |
 
 The free LiveKit plan includes $2.50 of model usage a month, enough for about 50 calls of eight turns. When it runs out, the agent says that it has a technical problem, and the log explains why.
 
@@ -96,6 +98,7 @@ src/voice_agent/
 kb/                     articles and the prebuilt search index
 workflows/              default.yaml, support.yaml
 eval/                   questions and evaluation scripts
+Dockerfile, compose.yaml
 ```
 
 `retrieval`, `workflow` and the tools themselves do not depend on LiveKit. To rebuild the knowledge base from the dataset, run `uv run python -m scripts.build_kb`.
@@ -106,6 +109,6 @@ eval/                   questions and evaluation scripts
 - The CRM, the billing API and the ticket system are stand-ins, and nothing is stored between calls.
 - Background noise as loud as the caller's voice can drown them completely. The agent then says that it cannot hear them.
 - The web page is for local use. It gives an access token to anyone who can open it, so it listens on 127.0.0.1 only.
-- The dependencies have no build for Macs with an Intel processor.
+- On a Mac with an Intel processor, use Docker: one dependency has no build for it.
 
 The articles are under the MIT license, see [kb/LICENSE](kb/LICENSE).
