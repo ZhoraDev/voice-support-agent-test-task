@@ -73,15 +73,18 @@ Why Qdrant: it runs as one container without an account, and its Python client h
 
 ## Settings
 
-Set these in `.env.local` and start the agent again.
+Set these in `.env.local` and start the agent again. Only the three LiveKit values are required.
 
-| Variable | Default | Meaning |
-|---|---|---|
-| `WORKFLOW` | `default` | A file name from `workflows/` |
-| `CUSTOMER_ID` | `C-100` | The caller, for the support workflow |
-| `QDRANT_URL` | empty | Address of a Qdrant database, for runs without Docker. Empty keeps the vectors in memory |
-| `STT_MODEL`, `LLM_MODEL`, `TTS_MODEL` | see [config.py](src/voice_agent/config.py) | Any LiveKit Inference model |
-| `PORT` | `8090` | Port of the web page. With Docker, set it in the shell |
+| Variable | | Default | Possible values |
+|---|---|---|---|
+| `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET` | **required** | | From your LiveKit project, **Settings → API keys** |
+| `WORKFLOW` | optional | `default` | `default`: search and answer. `support`: also check the caller's plan in the CRM and billing. Or the name of your own file in `workflows/` |
+| `CUSTOMER_ID` | optional | `C-100` | Used by `support` only. `C-100`: bought a plan 5 days ago. `C-200`: 40 days ago. Anything else is an unknown caller |
+| `QDRANT_URL` | optional | empty | Address of a Qdrant database, such as `http://localhost:6333`, for runs without Docker. Empty keeps the vectors in memory |
+| `STT_MODEL` | optional | `assemblyai/assemblyai-stt-3-7-realtime-agent` | Any [speech-to-text model](https://docs.livekit.io/agents/models/stt/) of LiveKit Inference, such as `deepgram/nova-3` |
+| `LLM_MODEL` | optional | `google/gemma-4-31b-it` | Any [language model](https://docs.livekit.io/agents/models/llm/), such as `openai/gpt-6-luna` |
+| `TTS_MODEL` | optional | `fishaudio/s3-pro` | Any [text-to-speech model](https://docs.livekit.io/agents/models/tts/), such as `cartesia/sonic-3.6`. It speaks with its own default voice |
+| `PORT` | optional | `8090` | Any free port, for the web page. With Docker, set it in the shell |
 
 ## Tests and evaluation
 
