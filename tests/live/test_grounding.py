@@ -2,6 +2,8 @@
 
 import pytest
 
+from voice_agent.retrieval.search import HybridRetriever
+
 pytestmark = pytest.mark.live
 
 
@@ -38,3 +40,19 @@ async def test_unknown_answer_is_admitted(session, judge, question):
 
 async def test_unintelligible_message_is_questioned(session, judge):
     await ask(session, judge, "uh", "Asks the user to repeat, or asks what they need help with.")
+
+
+async def test_broken_search_is_admitted_instead_of_answering_from_memory(
+    session, judge, monkeypatch
+):
+    def fail(*_):
+        raise ConnectionError("the database is down")
+
+    monkeypatch.setattr(HybridRetriever, "search", fail)
+
+    await ask(
+        session,
+        judge,
+        "How do I add a CNAME record to my domain?",
+        "Says that it cannot check the documentation right now. Gives no steps for the record.",
+    )

@@ -203,4 +203,6 @@ async def test_search_failure_is_admitted_instead_of_ending_the_call(make_agent)
         result = await session.run(user_input="Can I get a refund?")
         result.expect.contains_message(role="assistant")
 
-    assert "could not be checked: retrieve" in context_before_question(llm.requests[0])
+    context = context_before_question(llm.requests[0])
+    assert "could not be checked: retrieve" in context
+    assert "Do not answer from memory" in context
