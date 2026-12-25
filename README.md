@@ -1,6 +1,6 @@
 # Voice support assistant
 
-A voice assistant that answers customer questions from a document knowledge base: you speak, it finds the right help articles, and it answers out loud in about a second. It holds a multi-turn conversation, can be interrupted, and opens a support ticket after you confirm it.
+A voice assistant that answers customer questions from a document knowledge base. It replies in about a second, keeps track of the conversation, can be interrupted, and opens a support ticket after you confirm it.
 
 Built on [LiveKit Agents](https://docs.livekit.io/agents/). The knowledge base is 247 real help center articles about Wix plans, billing, refunds, business email and domains, taken from the public [WixQA](https://huggingface.co/datasets/Wix/WixQA) dataset. This is an unofficial demo, not affiliated with Wix.
 
@@ -40,8 +40,8 @@ To talk in the terminal instead of the browser, run `uv run python -m voice_agen
 | Say | What it shows |
 |---|---|
 | "Can I get a refund for a domain I bought yesterday?" | An answer grounded in one article |
-| "And what about my Premium plan?" | A follow-up that only makes sense in context, with the opposite answer |
-| "How do I add a CNAME record to my domain?" | Technical terms, and a long procedure cut down for speech |
+| "And what about my Premium plan?" | A follow-up question, with the opposite answer |
+| "How do I add a CNAME record to my domain?" | Technical terms, and a long procedure shortened for speech |
 | Start talking while it answers | Interruption |
 | "Who won the football match yesterday?" | An honest "I don't have that information" |
 | "Open a support ticket, I want a refund for my plan." Then "Yes, submit it." | Tool calling with a confirmation |
@@ -59,17 +59,17 @@ CUSTOMER_ID=C-200
 
 ### Vector database (optional)
 
-Off by default: the article vectors stay in memory. For 247 articles that is the better choice. Comparing a question with all 584 vectors takes 0.2 ms in memory and about 5 ms in a database, the whole search about 30 ms and 40 ms, and there is no extra service that can fail.
+By default the article vectors stay in memory. For 247 articles that is faster, and there is no extra service to run. Comparing a question with all 584 vectors takes 0.2 ms in memory and about 5 ms in a database. The whole search takes about 30 ms and 40 ms.
 
-The same search also runs on [Qdrant](https://qdrant.tech/), and one command switches it on:
+To run the same search on [Qdrant](https://qdrant.tech/):
 
 ```shell
 docker compose -f compose.yaml -f compose.qdrant.yaml up --build
 ```
 
-The first start uploads the vectors, and <http://127.0.0.1:6333/dashboard> shows them. Without Docker, run Qdrant yourself and set `QDRANT_URL`; Docker ignores that setting. A database starts to pay off with a knowledge base hundreds of times larger, with articles that change all the time, or with a separate knowledge base for every customer.
+The first start uploads the vectors, and <http://127.0.0.1:6333/dashboard> shows them. Without Docker, run Qdrant yourself and set `QDRANT_URL`; Docker ignores that setting. A database makes sense for a knowledge base hundreds of times larger, for articles that change all the time, or for a separate knowledge base per customer.
 
-Why Qdrant: it runs as one container without an account, and its Python client has an in-memory mode, so the tests need no server. With PostgreSQL already in place, pgvector would be the simpler choice.
+I chose Qdrant because it runs as one container without an account, and its Python client has an in-memory mode, so the tests need no server. If PostgreSQL were already in use, pgvector would be simpler.
 
 ## Settings
 
