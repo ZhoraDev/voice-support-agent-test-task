@@ -62,7 +62,8 @@ class HybridRetriever:
 
     def _lexical_scores(self, text: str) -> np.ndarray:
         [tokens] = self._tokenize([text])
-        return self._bm25.get_scores(tokens)
+        # "No." and "Is it?" consist of stop words only, and bm25s fails on an empty query.
+        return self._bm25.get_scores(tokens) if tokens else np.zeros(len(self._articles))
 
     def _tokenize(self, texts: list[str]) -> list[list[str]]:
         return bm25s.tokenize(

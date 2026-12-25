@@ -52,6 +52,11 @@ def test_rewritten_query_finds_what_the_question_does_not_say(retriever):
     assert ids(hits)[0] == "premium-refund"
 
 
+@pytest.mark.parametrize("question", ["No.", "And?", "Is it?", "I, I"])
+def test_question_without_a_single_searchable_word_still_works(retriever, question):
+    assert len(retriever.search(question)) == 3
+
+
 def test_wrong_rewrite_does_not_hide_the_question(retriever):
     hits = retriever.search("How do I add an MX record?", "Requesting a Refund for a Premium Plan")
 
