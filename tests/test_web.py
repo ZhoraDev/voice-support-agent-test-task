@@ -46,7 +46,7 @@ async def test_token_is_short_lived_and_allows_only_a_microphone(client):
 
 
 async def test_page_is_served_without_the_secret(client):
-    for path in ("/", "/static/app.js", "/static/style.css"):
+    for path in ("/", "/static/app.js", "/static/wave.js", "/static/style.css"):
         response = await client.get(path)
 
         assert response.status == 200

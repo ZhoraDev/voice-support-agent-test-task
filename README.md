@@ -19,7 +19,7 @@ You need [Docker](https://docs.docker.com/get-started/get-docker/) and a free [L
    docker compose up --build
    ```
 
-3. Open <http://127.0.0.1:8090>. Press **Talk** and speak, or type a question. A headset works best.
+3. Open <http://127.0.0.1:8090>. Press **Start talking**, or pick one of the example questions, or type your own. A headset works best.
 
 If port 8090 is taken, set `PORT` in your shell before step 2.
 

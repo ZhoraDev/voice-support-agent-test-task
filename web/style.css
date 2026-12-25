@@ -1,82 +1,175 @@
+/* Registered as colors, so that the canvas gets a real color instead of the light-dark() text. */
+@property --agent { syntax: "<color>"; inherits: true; initial-value: teal; }
+@property --you { syntax: "<color>"; inherits: true; initial-value: orange; }
+@property --rule { syntax: "<color>"; inherits: true; initial-value: silver; }
+
 :root {
   color-scheme: light dark;
-  --page: light-dark(#f4f5f7, #14161a);
-  --card: light-dark(#ffffff, #1e2127);
-  --text: light-dark(#1b1e24, #e8eaee);
-  --muted: light-dark(#5c6470, #9aa3b0);
-  --accent: light-dark(#1f5fd6, #7aa7ff);
-  --on-accent: light-dark(#ffffff, #10131a);
-  --live: light-dark(#c0362c, #ff8a80);
+  --page: light-dark(#eff3f4, #0e1518);
+  --surface: light-dark(#ffffff, #18232a);
+  --ink: light-dark(#12242c, #e4edef);
+  --muted: light-dark(#50646c, #96abb3);
+  --rule: light-dark(#cfdadd, #2b3a42);
+  /* Each side of the call has one color, in the transcript and in the voice line. */
+  --agent: light-dark(#0b7468, #43c9b6);
+  --you: light-dark(#b4490b, #f7a25c);
+  --agent-tint: light-dark(#d9ece9, #17302e);
+  --you-tint: light-dark(#fce7d6, #3a2a1e);
+  --on-agent: light-dark(#ffffff, #06231f);
+  --alarm: light-dark(#b3261e, #ff9a90);
+  --alarm-tint: light-dark(#fbe4e2, #3b1f1e);
 }
 
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 
 body {
   margin: 0;
   background: var(--page);
-  color: var(--text);
-  font: 16px/1.5 system-ui, sans-serif;
+  color: var(--ink);
+  font: 1rem/1.5 system-ui, sans-serif;
 }
 
 main {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  max-width: 680px;
+  max-width: 720px;
   height: 100dvh;
   margin: 0 auto;
-  padding: 20px 16px;
+  padding: 0 20px;
 }
 
-h1 { margin: 0; font-size: 1.25rem; }
+header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 12px;
+  justify-content: space-between;
+  padding: 16px 0;
+  font-size: 0.875rem;
+}
 
-header p, #status { margin: 0; color: var(--muted); font-size: 0.9rem; }
+header span { color: var(--muted); }
+
+/* Before the call */
+
+#welcome { flex: 1; min-height: 0; margin: auto 0; padding: 8px 0 24px; overflow-y: auto; }
+
+h1 {
+  max-width: 15em;
+  margin: clamp(0px, 9vh - 48px, 72px) 0 12px;
+  font-size: clamp(1.75rem, 6vw, 2.75rem);
+  font-weight: 650;
+  line-height: 1.12;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+#welcome p { max-width: 34em; margin: 0; color: var(--muted); font-size: 1.0625rem; }
+
+h2 { margin: clamp(20px, 5vh, 44px) 0 4px; font-size: 0.875rem; font-weight: 600; }
+
+#welcome ul { margin: 0; padding: 0; list-style: none; }
+#welcome li + li { border-top: 1px solid var(--rule); }
+
+#welcome button {
+  width: 100%;
+  padding: 11px 0;
+  border: 0;
+  background: none;
+  color: var(--agent);
+  text-align: left;
+}
+
+#welcome button:hover { text-decoration: underline; text-underline-offset: 4px; }
+
+/* The conversation */
 
 #messages {
-  flex: 1;
   display: flex;
+  flex: 1;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
+  min-height: 0;
   margin: 0;
-  padding: 0;
+  padding: 8px 0 24px;
   overflow-y: auto;
   list-style: none;
 }
 
-#messages li {
-  max-width: 85%;
-  padding: 8px 12px;
-  border-radius: 14px;
-  background: var(--card);
-  overflow-wrap: anywhere;
-}
+#messages li { max-width: min(85%, 32em); padding: 9px 14px; overflow-wrap: anywhere; }
+#messages li.agent { align-self: flex-start; border-radius: 4px 16px 16px; background: var(--agent-tint); }
+#messages li.user { align-self: flex-end; border-radius: 16px 16px 4px; background: var(--you-tint); }
+#messages li.new-call { align-self: center; color: var(--muted); font-size: 0.875rem; }
 
-#messages li.user {
-  align-self: flex-end;
-  background: var(--accent);
-  color: var(--on-accent);
-}
+#messages:empty,
+#welcome:has(+ #messages:not(:empty)) { display: none; }
 
-form { display: flex; gap: 8px; }
+/* The call controls */
 
-input, button {
-  min-height: 44px;
-  padding: 0 14px;
-  border: 1px solid transparent;
+footer { display: grid; gap: 12px; padding-bottom: 20px; }
+
+#line { display: flex; gap: 16px; align-items: center; height: 56px; }
+#status { flex: none; margin: 0; font-weight: 600; }
+#status:empty { display: none; }
+/* Sized by the layout only: its own size follows the pixels it draws, and would grow forever. */
+#wave { flex: 1 1 0; width: 100%; min-width: 0; height: 100%; min-height: 0; }
+
+#error {
+  margin: 0;
+  padding: 10px 14px;
   border-radius: 10px;
+  background: var(--alarm-tint);
+  color: var(--alarm);
+}
+
+#controls, form { display: flex; gap: 10px; }
+
+button, input {
+  min-height: 48px;
+  padding: 0 18px;
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--ink);
   font: inherit;
 }
 
-input {
+button { font-weight: 600; cursor: pointer; }
+button:disabled { opacity: 0.55; cursor: progress; }
+
+#talk {
+  display: flex;
   flex: 1;
-  min-width: 0;
-  border-color: var(--muted);
-  background: var(--card);
-  color: var(--text);
+  gap: 10px;
+  align-items: center;
+  justify-content: center;
+  min-height: 56px;
+  border-color: transparent;
+  background: var(--agent);
+  color: var(--on-agent);
+  font-size: 1.0625rem;
 }
 
-button { background: var(--accent); color: var(--on-accent); cursor: pointer; }
-button:disabled { opacity: 0.5; cursor: default; }
-button[aria-pressed="true"] { background: var(--live); }
+#talk svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
 
-:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+/* With the microphone on, the button only mutes, so it steps back. */
+#talk[aria-pressed="true"] { border-color: var(--rule); background: var(--surface); color: var(--ink); }
+
+#end { min-height: 56px; border-color: currentColor; color: var(--alarm); }
+[data-call="idle"] #end { display: none; }
+
+input { flex: 1; min-width: 0; font-weight: 400; }
+input::placeholder { color: var(--muted); opacity: 1; }
+
+:focus-visible { outline: 3px solid var(--agent); outline-offset: 2px; }
+
+@media (max-width: 520px) {
+  #line { flex-direction: column; gap: 0; align-items: stretch; }
+}
