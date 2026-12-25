@@ -1,8 +1,11 @@
+from datetime import datetime
+
 from dotenv import load_dotenv
 from livekit.agents import AgentServer, JobContext, JobProcess, cli, inference
 
 from voice_agent.assembly import completer, create_agent
 from voice_agent.config import Settings
+from voice_agent.metrics.recorder import TurnRecorder
 from voice_agent.retrieval.loading import load_retriever
 from voice_agent.session import create_session
 
@@ -28,6 +31,8 @@ async def support_call(ctx: JobContext) -> None:
     session = create_session(settings)
     complete = completer(inference.LLM(model=settings.llm_model))
     agent = create_agent(settings, ctx.proc.userdata["retriever"], complete)
+    recording = settings.runs_dir / f"{datetime.now():%Y%m%d-%H%M%S}-{settings.workflow}.jsonl"
+    TurnRecorder(recording, agent.node_timings).attach(session)
     await session.start(agent, room=ctx.room)
 
 

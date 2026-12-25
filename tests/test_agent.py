@@ -68,6 +68,17 @@ async def test_model_gets_documentation_that_history_does_not_keep(make_agent):
     assert "Can I get a refund for my domain?" in texts(llm.requests[1], "user")
 
 
+async def test_graph_timings_are_available_after_a_reply(make_agent):
+    agent = make_agent()
+    assert agent.node_timings() == {}
+
+    async with AgentSession(llm=ScriptedLLM("No.")) as session:
+        await session.start(agent, capture_run=True)
+        await session.run(user_input="Can I get a refund for my domain?")
+
+    assert list(agent.node_timings()) == ["rewrite", "retrieve"]
+
+
 async def test_follow_up_is_rewritten_with_the_conversation(make_agent, rewrites):
     async with AgentSession(llm=ScriptedLLM("No, that is final.", "Yes, 14 days.")) as session:
         await session.start(make_agent(), capture_run=True)

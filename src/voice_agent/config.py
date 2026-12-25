@@ -18,6 +18,7 @@ class Settings:
     workflow: str = "default"
     kb_dir: Path = _ROOT / "kb"
     workflows_dir: Path = _ROOT / "workflows"
+    runs_dir: Path = _ROOT / "runs"
     keyterms: tuple[str, ...] = (
         "Wix",
         "Premium plan",

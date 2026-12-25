@@ -57,6 +57,10 @@ class SupportAgent(Agent):
         self._utterance: Utterance | None = None
         self._state: TurnState | None = None
 
+    def node_timings(self) -> dict[str, float]:
+        """Seconds spent in each graph node for the latest question."""
+        return dict(self._state.timings) if self._state else {}
+
     async def on_enter(self) -> None:
         self.session.on("user_input_transcribed", self._start_rewrite_early)
         self.session.say(GREETING)
