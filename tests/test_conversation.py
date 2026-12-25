@@ -2,7 +2,7 @@ from livekit.agents import ChatContext
 from livekit.agents.llm import FunctionCall, FunctionCallOutput
 
 from tests.fakes import texts
-from voice_agent.conversation import insert_context, last_utterance
+from voice_agent.conversation import insert_context, last_reply_heard, last_utterance, user_turns
 
 
 def chat(*messages: tuple[str, str]) -> ChatContext:
@@ -59,3 +59,19 @@ def test_context_goes_right_before_the_question_in_a_copy():
     ]
     assert texts(chat_ctx, "user") == ["My plan.", "Refund?"]
     assert "documentation" not in texts(chat_ctx, "system")
+
+
+def test_reply_cut_off_by_the_user_was_not_heard():
+    chat_ctx = chat(("user", "Open a ticket"))
+    chat_ctx.add_message(role="assistant", content="The ticket says", interrupted=True)
+    chat_ctx.add_message(role="user", content="Yes yes")
+    chat_ctx.add_message(role="user", content="submit it")
+    assert not last_reply_heard(chat_ctx)
+
+    chat_ctx.add_message(role="assistant", content="It is not submitted yet.")
+    chat_ctx.add_message(role="user", content="Submit it")
+    assert last_reply_heard(chat_ctx)
+
+
+def test_user_turns_are_counted():
+    assert user_turns(chat(("assistant", "Hi"), ("user", "Hello"), ("user", "Refund?"))) == 2

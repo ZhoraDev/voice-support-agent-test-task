@@ -1,4 +1,6 @@
 import asyncio
+import json
+import uuid
 from typing import Any
 
 import numpy as np
@@ -16,7 +18,7 @@ FAIL = object()
 class ScriptedLLM(llm.LLM):
     """Replies with fixed lines and records every request the session sends.
 
-    HANG instead of a line never answers, FAIL raises a connection error.
+    A (tool, arguments) pair calls a tool, HANG never answers, FAIL raises a connection error.
     """
 
     def __init__(self, *replies: str | object) -> None:
@@ -52,7 +54,15 @@ class _ScriptedStream(llm.LLMStream):
             await asyncio.sleep(3600)
         if self._reply is FAIL:
             raise APIConnectionError("provider is down")
-        delta = llm.ChoiceDelta(role="assistant", content=self._reply)
+        delta = llm.ChoiceDelta(role="assistant")
+        if isinstance(self._reply, tuple):
+            name, arguments = self._reply
+            call = llm.FunctionToolCall(
+                name=name, arguments=json.dumps(arguments), call_id=uuid.uuid4().hex
+            )
+            delta.tool_calls = [call]
+        else:
+            delta.content = self._reply
         self._event_ch.send_nowait(llm.ChatChunk(id="scripted", delta=delta))
 
 

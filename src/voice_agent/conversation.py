@@ -48,3 +48,15 @@ def insert_context(chat_ctx: ChatContext, utterance: Utterance, context: str) ->
         if not (item.type == "message" and item.role == "user")
     ]
     return prepared
+
+
+def user_turns(chat_ctx: ChatContext) -> int:
+    return sum(item.type == "message" and item.role == "user" for item in chat_ctx.items)
+
+
+def last_reply_heard(chat_ctx: ChatContext) -> bool:
+    """Tell whether the user let the agent finish before their latest message."""
+    utterance = last_utterance(chat_ctx)
+    before = chat_ctx.items[: utterance.start] if utterance else chat_ctx.items
+    replies = [item for item in before if item.type == "message" and item.role == "assistant"]
+    return bool(replies) and not replies[-1].interrupted
