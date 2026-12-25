@@ -9,6 +9,7 @@ from livekit.agents import (
     FlushSentinel,
     ModelSettings,
     UserInputTranscribedEvent,
+    UserStateChangedEvent,
     llm,
 )
 
@@ -22,6 +23,8 @@ logger = logging.getLogger(__name__)
 GREETING = (
     "Hi, I'm an unofficial demo assistant for Wix plans, billing and domains. How can I help?"
 )
+
+NOT_HEARD = "Sorry, I can't hear you. Please check your microphone, or type your question."
 
 INSTRUCTIONS = """\
 You are an unofficial demo voice assistant for Wix plans, billing and domains. \
@@ -75,6 +78,7 @@ class SupportAgent(Agent):
     async def on_enter(self) -> None:
         self.session.on("user_input_transcribed", self._start_rewrite_early)
         self.session.on("conversation_item_added", self._forget_segments)
+        self.session.on("user_state_changed", self._mention_silence)
         self.session.say(GREETING)
 
     def _start_rewrite_early(self, event: UserInputTranscribedEvent) -> None:
@@ -89,6 +93,11 @@ class SupportAgent(Agent):
     def _forget_segments(self, event: ConversationItemAddedEvent) -> None:
         if event.item.type == "message" and event.item.role == "user":
             self._segments.clear()
+
+    def _mention_silence(self, event: UserStateChangedEvent) -> None:
+        """Speak up when a call starts with silence: loud noise can drown the caller completely."""
+        if event.new_state == "away" and last_utterance(self.session.history) is None:
+            self.session.say(NOT_HEARD)
 
     async def llm_node(
         self,

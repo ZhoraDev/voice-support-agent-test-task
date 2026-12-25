@@ -3,7 +3,7 @@ name: support
 start: rewrite
 nodes:
   rewrite: { type: rewrite, next: retrieve }
-  retrieve: { type: retrieve, next: crm }
+  retrieve: { type: retrieve, timeout: 3, next: crm }
   crm:
     type: tool
     tool: lookup_customer

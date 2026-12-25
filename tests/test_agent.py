@@ -2,10 +2,10 @@ import asyncio
 import threading
 
 import pytest
-from livekit.agents import AgentSession, UserInputTranscribedEvent
+from livekit.agents import AgentSession, UserInputTranscribedEvent, UserStateChangedEvent
 
 from tests.fakes import KeywordEmbedder, ScriptedLLM, context_before_question, texts
-from voice_agent.agent import SupportAgent
+from voice_agent.agent import GREETING, NOT_HEARD, SupportAgent
 from voice_agent.assembly import create_agent
 from voice_agent.config import Settings
 from voice_agent.retrieval.chunks import Article, split_articles
@@ -147,6 +147,20 @@ async def test_early_rewrite_covers_a_question_with_a_pause(make_agent, rewrites
         )
         await asyncio.sleep(0.01)
         assert rewrites.prompts[-1].endswith("Customer: Thanks for the help")
+
+
+async def test_caller_who_was_never_heard_is_told_so(make_agent):
+    silence = UserStateChangedEvent(old_state="listening", new_state="away")
+    async with AgentSession(llm=ScriptedLLM("Sure.")) as session:
+        await session.start(make_agent(), capture_run=True)
+        session.emit("user_state_changed", silence)
+        await asyncio.sleep(0.05)
+        assert texts(session.history, "assistant") == [GREETING, NOT_HEARD]
+
+        await session.run(user_input="Can I get a refund?")
+        session.emit("user_state_changed", silence)
+        await asyncio.sleep(0.05)
+        assert texts(session.history, "assistant").count(NOT_HEARD) == 1
 
 
 async def test_search_does_not_block_the_audio(make_agent):

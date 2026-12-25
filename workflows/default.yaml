@@ -2,5 +2,5 @@ name: default
 start: rewrite
 nodes:
   rewrite: { type: rewrite, next: retrieve }
-  retrieve: { type: retrieve, next: respond }
+  retrieve: { type: retrieve, timeout: 3, next: respond }
   respond: { type: respond }
