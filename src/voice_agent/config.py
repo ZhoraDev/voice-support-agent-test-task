@@ -1,0 +1,30 @@
+import os
+from dataclasses import dataclass
+from typing import Self
+
+
+@dataclass(frozen=True)
+class Settings:
+    stt_model: str = "assemblyai/assemblyai-stt-3-7-realtime-agent"
+    llm_model: str = "google/gemma-4-31b-it"
+    tts_model: str = "fishaudio/s3-pro"
+    tts_voice: str = "fa4c9eb3dccc4806b382b40d61c6b10a"
+    keyterms: tuple[str, ...] = (
+        "Wix",
+        "Premium plan",
+        "Studio plan",
+        "Wix Payments",
+        "DNS",
+        "CNAME",
+        "MX record",
+        "name servers",
+    )
+
+    @classmethod
+    def from_env(cls) -> Self:
+        overrides = {
+            field: value
+            for field in ("stt_model", "llm_model", "tts_model")
+            if (value := os.getenv(field.upper(), "").strip())
+        }
+        return cls(**overrides)
