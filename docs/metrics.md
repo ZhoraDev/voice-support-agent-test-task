@@ -8,26 +8,30 @@ A slow answer breaks the conversation, and a fast wrong one breaks trust, so tho
 
 | Priority | Metric | Target | Result |
 |---|---|---|---|
-| 1 | End of speech to first sound | median ≤ 1.0 s, 95th percentile ≤ 1.6 s | **0.95 s and 1.20 s** (15 turns) |
+| 1 | End of speech to first sound | median ≤ 1.0 s, 95th percentile ≤ 1.6 s | **narrowly missed: 1.08 s and 1.63 s** (19 turns) |
 | 1 | Useful answers to real customer questions | ≥ 80% | **88%** on average over three runs (95 questions) |
 | 1 | Factually wrong answers | ≤ 5% | **1 of 95**, by reading every rejected answer of one run |
 | 1 | No false answer when the documentation has none | 100% | **not met**: 26–27 of 30 close to the topic, 8 of 8 off topic |
-| 2 | Right article among the three given to the model | about 85% | **85%** (95 questions), follow-ups 10 of 10 |
-| 2 | Interruption noticed | ≤ 0.3 s | **0.25 s**, median of 3 |
-| 3 | Cost | only measured | about $0.045 for a 7–8 turn call |
+| 2 | Right article among the three given to the model | no drop below 85% | **85%** (95 questions), follow-ups 10 of 10 |
+| 2 | Interruption noticed | ≤ 0.3 s | **0.27 s**, median of 5 |
+| 3 | Cost | only measured | about $0.05 for a call of 7–8 turns, $0.09 for 12 turns |
+
+The response time target is below what hosted platforms reach today. A public [benchmark of five of them](https://openbenchmarks.com/voice-agent-latency/voice-agent-end-to-end-latency) measured medians of 1.30–1.74 s and 95th percentiles of 1.77–2.26 s. Those were phone calls, so the figures include the phone network. The ones here do not, so only matching them would not be enough.
 
 ## Latency
 
-Two spoken calls through the full audio pipeline, one per workflow. The caller's voice was synthesized, and times are taken on the agent's side, so the caller's own network is not included.
+Two calls with a live caller, with pauses, corrections and interruptions, and two with a synthesized voice. Times are taken on the agent's side, so the caller's own network is not included.
 
-| Stage, seconds | Median | 95th percentile |
+| Seconds, median / 95th percentile | Live caller (19 turns) | Synthesized voice (15 turns) |
 |---|---|---|
-| **End of speech to first sound** | **0.95** | **1.20** |
-| End of turn, almost all of it waiting for the final transcript | 0.39 | 0.51 |
-| Workflow graph, mostly the query rewrite | 0.19 | 0.30 |
-| Model, first word | 0.18 | 0.26 |
-| Model, rest of the first sentence | 0.08 | 0.12 |
-| Speech synthesis, first sound | 0.13 | 0.15 |
+| **End of speech to first sound** | **1.08 / 1.63** | **0.95 / 1.20** |
+| End of turn, almost all of it waiting for the final transcript | 0.42 / 1.02 | 0.39 / 0.51 |
+| Workflow graph, mostly the query rewrite | 0.19 / 0.30 | 0.19 / 0.30 |
+| Model, first word | 0.22 / 0.36 | 0.18 / 0.26 |
+| Model, rest of the first sentence | 0.07 / 0.30 | 0.08 / 0.12 |
+| Speech synthesis, first sound | 0.12 / 0.14 | 0.13 / 0.15 |
+
+The slowest live turns waited for the end of the turn: a late final transcript, or a pause that sounded unfinished.
 
 To measure your own calls, talk to the agent and run `uv run python -m voice_agent.metrics.report`.
 
@@ -48,7 +52,7 @@ To measure your own calls, talk to the agent and run `uv run python -m voice_age
 
 I read every rejected answer of the first run. Of the 8 to human questions, one was factually wrong (it called the slower way to connect a domain the fastest). The others were incomplete or about a neighboring task.
 
-Before grading, the judge was given 16 answers of known quality and got all of them right: 6 correct and 10 wrong. It has not been compared with a human grader. All questions were typed; the spoken calls above are not part of this score.
+Before grading, the judge was given 16 answers of known quality and got all of them right: 6 correct and 10 wrong. It has not been compared with a human grader. All questions were typed. The two live calls are not part of this score, but every answer in them was right, and so was the ticket.
 
 ## Simulated calls
 
