@@ -113,6 +113,7 @@ async def test_session_is_wired_for_outages_and_interruptions(monkeypatch):
     assert session.stt.model == Settings().stt_model
     assert session.conn_options is CONNECT_OPTIONS
     assert session.interruption_detection == "adaptive"
+    assert session.options.endpointing["max_delay"] == 1.5
     assert spoken == [APOLOGY]
 
 

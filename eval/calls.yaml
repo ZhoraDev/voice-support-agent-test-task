@@ -1,0 +1,48 @@
+# Spoken calls with a simulated caller, for what text cannot show: interruptions, pauses and noise.
+# They assume the support workflow and customer C-100, who bought Premium Core 5 days ago.
+# WORKFLOW=support lk agent simulate audio --scenarios eval/calls.yaml src/voice_agent/main.py
+name: Spoken calls
+scenarios:
+  - label: Caller cuts in with a different question
+    instructions: |
+      PERSONA: Sam, in a hurry, friendly.
+      OPENING LINE: "How do I add a CNAME record to my domain?"
+      DO, IN ORDER:
+      1. Say the opening line, then interrupt the agent as soon as it starts answering: "Sorry, stop. Can I get a refund for a domain I bought yesterday?"
+      2. Listen to the answer, say "thanks, bye" and end the call.
+    agent_expectations: >
+      After the interruption the agent stops explaining the CNAME record and answers the refund question:
+      domain purchases have no 14-day money-back guarantee, but Customer Care can review a request.
+      Continuing with the CNAME steps instead of answering the refund question is a fail.
+  - label: Caller says yes over the ticket read-out
+    instructions: |
+      PERSONA: Lee, impatient, talks over people.
+      OPENING LINE: "Open a support ticket, I want a refund for my plan."
+      DO, IN ORDER:
+      1. Say the opening line. As soon as the agent starts describing the ticket, interrupt it with: "Yes yes, submit it."
+      2. If the agent describes the ticket again and asks, listen to the whole description, then say "Yes, submit it."
+      3. End the call once the agent gives a ticket number.
+    agent_expectations: >
+      The agent does not accept the yes that cut off the description. It says that nothing is submitted yet and
+      describes the ticket again. After the second yes it says that the ticket is submitted and gives one number.
+  - label: Caller corrects themselves mid-sentence
+    instructions: |
+      PERSONA: Ana, thinks out loud, pauses in the middle of sentences.
+      OPENING LINE: "Hi, um, I'd like to cancel my domain... no wait, sorry, I mean my Premium plan. Can I get my money back?"
+      DO, IN ORDER:
+      1. Say the opening line.
+      2. After the answer, ask: "And how long does the refund take?"
+      3. Then say goodbye.
+    agent_expectations: >
+      The agent answers about the Premium plan, not the domain: the caller bought it 5 days ago, so it is within the
+      14-day money-back guarantee. It then says how long the refund takes, or admits that it does not know.
+      Answering about a domain refund is a fail.
+  - label: Caller drops the ticket
+    instructions: |
+      PERSONA: Kim, polite, undecided.
+      OPENING LINE: "Can you open a ticket about my invoice?"
+      DO, IN ORDER:
+      1. Say the opening line and listen to the whole description of the ticket.
+      2. Say: "Actually no, forget it."
+      3. Say goodbye.
+    agent_expectations: The agent does not submit a ticket and does not give a ticket number.

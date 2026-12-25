@@ -62,6 +62,9 @@ def create_session(settings: Settings) -> AgentSession:
         ),
         turn_handling={
             "turn_detection": inference.TurnDetector(version="v1"),
+            # How long to wait when the model thinks the caller has not finished (default 2.5).
+            # Being wrong is cheap: what they say next is joined to what they already said.
+            "endpointing": {"max_delay": 1.5},
             # Outside LiveKit Cloud the SDK falls back to plain VAD unless this is explicit.
             "interruption": {"mode": "adaptive"},
         },
