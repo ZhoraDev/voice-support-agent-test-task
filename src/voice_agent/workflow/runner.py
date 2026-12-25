@@ -18,7 +18,9 @@ class TurnState:
     question: str
     history: list[str] = field(default_factory=list)
     rewritten: str | None = None
-    data: dict[str, Any] = field(default_factory=dict)
+    # Known before the graph starts, and found by it.
+    inputs: dict[str, Any] = field(default_factory=dict)
+    facts: dict[str, Any] = field(default_factory=dict)
     hits: list[Hit] = field(default_factory=list)
     failures: list[str] = field(default_factory=list)
     timings: dict[str, float] = field(default_factory=dict)
@@ -50,4 +52,4 @@ class WorkflowRunner:
 
 
 def _next_node(node: NodeSpec, state: TurnState) -> str:
-    return next(edge.to for edge in node.next if edge.when is None or state.data.get(edge.when))
+    return next(edge.to for edge in node.next if edge.when is None or state.facts.get(edge.when))

@@ -22,8 +22,12 @@ async def judge():
 
 
 @pytest.fixture
-async def session(retriever):
-    settings = Settings()
+def settings():
+    return Settings()
+
+
+@pytest.fixture
+async def session(retriever, settings):
     async with (
         inference.LLM(model=settings.llm_model) as model,
         AgentSession(llm=model) as session,

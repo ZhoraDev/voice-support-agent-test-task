@@ -1,0 +1,19 @@
+# Answers with the caller's own plan in mind: documentation -> CRM -> billing API -> reply.
+name: support
+start: rewrite
+nodes:
+  rewrite: { type: rewrite, next: retrieve }
+  retrieve: { type: retrieve, next: crm }
+  crm:
+    type: tool
+    tool: lookup_customer
+    args: { customer_id: $customer_id }
+    next:
+      - { when: customer, to: billing }
+      - { to: respond }
+  billing:
+    type: tool
+    tool: get_subscription
+    args: { subscription_id: $customer.subscription_id }
+    next: respond
+  respond: { type: respond }

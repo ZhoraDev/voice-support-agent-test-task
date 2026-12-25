@@ -1,5 +1,5 @@
 import logging
-from collections.abc import AsyncIterable, Sequence
+from collections.abc import AsyncIterable, Mapping, Sequence
 from typing import Any
 
 from livekit.agents import (
@@ -51,13 +51,13 @@ class SupportAgent(Agent):
         self,
         runner: WorkflowRunner,
         rewriter: QueryRewriter,
-        data: dict[str, Any] | None = None,
+        inputs: Mapping[str, Any] | None = None,
         tools: Sequence[llm.Tool] = (),
     ) -> None:
         super().__init__(instructions=INSTRUCTIONS, tools=list(tools))
         self._runner = runner
         self._rewriter = rewriter
-        self._data = data or {}
+        self._inputs = inputs or {}
         self._utterance: Utterance | None = None
         self._state: TurnState | None = None
 
@@ -92,7 +92,7 @@ class SupportAgent(Agent):
     async def _prepare(self, utterance: Utterance) -> TurnState:
         """Run the graph once per question, also when a tool call makes the model reply again."""
         if self._state is None or utterance != self._utterance:
-            state = TurnState(utterance.text, utterance.history, data=dict(self._data))
+            state = TurnState(utterance.text, utterance.history, inputs=dict(self._inputs))
             await self._runner.run(state)
             self._utterance, self._state = utterance, state
             logger.info(

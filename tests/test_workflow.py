@@ -84,7 +84,7 @@ def test_all_config_problems_are_reported_at_once(load):
 
 @pytest.mark.parametrize(("customer", "visited"), [({"id": 1}, ["crm", "search"]), (None, ["crm"])])
 async def test_branch_follows_the_data(load, customer, visited):
-    state = TurnState(question="q", data={"customer": customer})
+    state = TurnState(question="q", facts={"customer": customer})
 
     await runner(load(BRANCHING)).run(state)
 
@@ -95,7 +95,7 @@ async def test_failed_node_skips_to_the_answer(load):
     async def broken(node, state):
         raise ConnectionError("CRM is down")
 
-    state = TurnState(question="q", data={"customer": {"id": 1}})
+    state = TurnState(question="q", facts={"customer": {"id": 1}})
     await runner(load(BRANCHING), tool=broken).run(state)
 
     assert state.failures == ["crm"]
