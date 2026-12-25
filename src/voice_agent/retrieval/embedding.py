@@ -1,3 +1,5 @@
+import os
+from pathlib import Path
 from typing import Protocol
 
 import numpy as np
@@ -14,7 +16,9 @@ class Embedder(Protocol):
 
 class FastEmbedder:
     def __init__(self, model_name: str, threads: int = 2) -> None:
-        self._model = TextEmbedding(model_name, threads=threads)
+        # The library's default is the temporary folder, which some systems empty on reboot.
+        cache = os.getenv("FASTEMBED_CACHE_PATH") or str(Path.home() / ".cache" / "fastembed")
+        self._model = TextEmbedding(model_name, cache_dir=cache, threads=threads)
 
     def embed_query(self, text: str) -> np.ndarray:
         return _normalize(next(iter(self._model.query_embed(text))))

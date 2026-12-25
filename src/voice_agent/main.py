@@ -8,12 +8,17 @@ from voice_agent.config import AGENT_NAME, Settings
 from voice_agent.metrics.recorder import TurnRecorder
 from voice_agent.retrieval.loading import load_retriever
 from voice_agent.session import create_session, room_options
-from voice_agent.workflow.spec import WorkflowError
 
 load_dotenv(".env.local")
+# On import, because `lk` does not run this file as a script.
+check_workflow(Settings.from_env())
 
-# Every idle process holds its own copy of the embedding model.
-server = AgentServer(num_idle_processes=1)
+server = AgentServer(
+    # Every idle process holds its own copy of the embedding model.
+    num_idle_processes=1,
+    # The first start downloads that model, about 200 MB.
+    initialize_process_timeout=600,
+)
 
 
 def prewarm(process: JobProcess) -> None:
@@ -38,8 +43,4 @@ async def support_call(ctx: JobContext) -> None:
 
 
 if __name__ == "__main__":
-    try:
-        check_workflow(Settings.from_env())
-    except (OSError, WorkflowError) as error:
-        raise SystemExit(f"Workflow problem: {error}") from None
     cli.run_app(server)

@@ -8,7 +8,7 @@ from voice_agent.retrieval.embedding import FastEmbedder
 class LengthModel:
     """Embeds a text as (length, 1), so every vector can be traced back to its text."""
 
-    def __init__(self, model_name, threads):
+    def __init__(self, model_name, cache_dir, threads):
         pass
 
     def embed(self, texts, batch_size):
