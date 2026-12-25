@@ -1,0 +1,5 @@
+name: default
+start: retrieve
+nodes:
+  retrieve: { type: retrieve, next: respond }
+  respond: { type: respond }
