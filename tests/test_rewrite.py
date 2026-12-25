@@ -49,23 +49,19 @@ async def test_same_words_in_another_conversation_are_not_reused():
     assert model.prompts[-1] == "Customer: plans\nCustomer: What about that one?"
 
 
-async def test_slow_rewrite_falls_back_to_the_previous_partial():
-    rewriter = QueryRewriter(Model(domain=30), patience=0.01, timeout=5)
+async def test_slow_rewrite_is_replaced_by_the_previous_question():
+    rewriter = QueryRewriter(Model(plan=30), timeout=0.01)
+    history = ["Customer: Can I get a refund for a domain?", "Agent: No.", "Agent: Sorry."]
 
-    rewriter.prime("how do I add a record to my", [])
-    await asyncio.sleep(0)
-    title = await asyncio.wait_for(rewriter.rewrite("How do I add a record to my domain?", []), 1)
+    title = await rewriter.rewrite("And for my plan?", history)
 
-    assert title == "title of how do I add a record to my"
+    assert title == "Can I get a refund for a domain? And for my plan?"
 
 
-async def test_partial_of_another_sentence_is_ignored():
-    rewriter = QueryRewriter(Model(refund=30), patience=0.01, timeout=0.05)
+async def test_slow_rewrite_of_the_first_question_leaves_the_question_alone():
+    rewriter = QueryRewriter(Model(refund=30), timeout=0.01)
 
-    rewriter.prime("who won the match", [])
-    await asyncio.sleep(0)
-
-    assert await rewriter.rewrite("Can I get a refund?", []) is None
+    assert await rewriter.rewrite("Can I get a refund?", ["Agent: Hi, how can I help?"]) is None
 
 
 async def test_very_short_partials_do_not_call_the_model():

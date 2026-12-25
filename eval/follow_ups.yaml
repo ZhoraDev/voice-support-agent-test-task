@@ -1,0 +1,31 @@
+# WixQA has single questions only, so these check that the conversation is taken into account.
+- history: ["Customer: Can I get a refund for a domain I bought yesterday?", "Agent: No, domains have no money-back guarantee."]
+  question: And for my Premium plan?
+  article: Requesting a Refund for a Premium or Studio Plan
+- history: ["Customer: Can I get my money back for my Premium plan?", "Agent: Yes, within 14 days of purchase."]
+  question: What about a domain?
+  article: Refund Policy for Wix Domains
+- history: ["Customer: I bought my domain at GoDaddy.", "Agent: You can connect it to Wix or transfer it."]
+  question: How do I do that with pointing?
+  article: Connecting Your GoDaddy Domain to Wix via Pointing
+- history: ["Customer: My domain expired last week.", "Agent: It may still be recoverable."]
+  question: So how do I get it back?
+  article: Retrieving an Expired Domain During the Redemption Period
+- history: ["Customer: I have Google Workspace email through Wix.", "Agent: What would you like to do with it?"]
+  question: Stop it from renewing.
+  article: "Google Workspace: Turning Off Auto Renewal for a Business Email"
+- history: ["Customer: I want to move my domain to another company.", "Agent: You can transfer it away from Wix."]
+  question: Okay, how does that work?
+  article: Transferring Your Wix Domain Away from Wix
+- history: ["Customer: Do Premium plans include a domain?", "Agent: Yearly plans include a free one year voucher."]
+  question: How do I use it?
+  article: Using Your Free 1 Year Domain Voucher
+- history: ["Customer: I cancelled my Premium plan by mistake.", "Agent: It stays active until the end of the period."]
+  question: Can I undo that?
+  article: Reactivating a Canceled Premium or Studio Site Plan
+- history: ["Customer: Where do I see what I paid Wix?", "Agent: In your billing history."]
+  question: And can I download them for my accountant?
+  article: Downloading Invoices for Wix Subscriptions
+- history: ["Customer: I have two sites and one Premium plan.", "Agent: A plan belongs to one site at a time."]
+  question: Can I switch it to the other one?
+  article: Assigning a Premium Plan to a Different Site in Your Wix Account
