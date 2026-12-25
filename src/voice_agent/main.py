@@ -7,7 +7,7 @@ from voice_agent.assembly import completer, create_agent
 from voice_agent.config import AGENT_NAME, Settings
 from voice_agent.metrics.recorder import TurnRecorder
 from voice_agent.retrieval.loading import load_retriever
-from voice_agent.session import create_session
+from voice_agent.session import create_session, room_options
 
 load_dotenv(".env.local")
 
@@ -33,7 +33,7 @@ async def support_call(ctx: JobContext) -> None:
     agent = create_agent(settings, ctx.proc.userdata["retriever"], complete)
     recording = settings.runs_dir / f"{datetime.now():%Y%m%d-%H%M%S}-{settings.workflow}.jsonl"
     TurnRecorder(recording, agent.node_timings).attach(session)
-    await session.start(agent, room=ctx.room)
+    await session.start(agent, room=ctx.room, room_options=room_options())
 
 
 if __name__ == "__main__":

@@ -1,49 +1,100 @@
 import asyncio
-from contextlib import suppress
+from contextlib import asynccontextmanager, suppress
+from types import SimpleNamespace
 
 import pytest
 from livekit.agents import Agent, AgentSession, APIConnectionError
 from livekit.agents.llm import FallbackAdapter
+from livekit.agents.voice import SpeechHandle
 
-from tests.fakes import FAIL, HANG, ScriptedLLM
+from tests.fakes import FAIL, HANG, ScriptedLLM, texts
 from voice_agent.config import Settings
 from voice_agent.session import (
     APOLOGY,
     CONNECT_OPTIONS,
-    OUTAGE_RECORDING,
     announce_outages,
+    answer_text_once_audible,
     create_session,
     recorded_apology,
     with_fallback,
 )
 
 
-async def ask(primary: ScriptedLLM, backup: ScriptedLLM) -> tuple[AgentSession, list[str]]:
-    """Ask one question and return everything the agent said aloud."""
+async def ask(primary: ScriptedLLM, backup: ScriptedLLM) -> tuple[list[str], list[str]]:
+    """Ask one question; return the replies of the models and the lines spoken by code."""
     spoken = []
+
+    def speak(text: str, **_) -> SpeechHandle:
+        spoken.append(text)
+        return SpeechHandle.create()
+
     model = with_fallback([primary, backup], first_token_timeout=0.05)
     async with AgentSession(llm=model, conn_options=CONNECT_OPTIONS) as session:
-        announce_outages(session, speak=lambda text, **_: spoken.append(text))
+        announce_outages(session, speak)
         await session.start(Agent(instructions="test"))
         with suppress(APIConnectionError):
             await asyncio.wait_for(session.run(user_input="Hello?"), 1)
         await asyncio.sleep(0.05)
-        spoken += [
-            item.text_content
-            for item in session.history.items
-            if item.type == "message" and item.role == "assistant"
-        ]
-    return spoken
+        return texts(session.history, "assistant"), spoken
 
 
 @pytest.mark.parametrize("failure", [HANG, FAIL])
 async def test_backup_model_answers_when_the_main_one_does_not(failure):
-    assert await ask(ScriptedLLM(failure), ScriptedLLM("Backup answer.")) == ["Backup answer."]
+    replies, spoken = await ask(ScriptedLLM(failure), ScriptedLLM("Backup answer."))
+
+    assert replies == ["Backup answer."]
+    assert spoken == []
 
 
 @pytest.mark.parametrize("failure", [HANG, FAIL])
 async def test_caller_hears_an_apology_when_every_model_is_down(failure):
-    assert await ask(ScriptedLLM(failure), ScriptedLLM(failure)) == [APOLOGY]
+    replies, spoken = await ask(ScriptedLLM(failure), ScriptedLLM(failure))
+
+    assert replies == []
+    assert spoken == [APOLOGY]
+
+
+async def test_apology_is_a_playable_recording():
+    assert 3 < sum([frame.duration async for frame in recorded_apology()]) < 8
+
+
+class TypedCall:
+    """The parts of a session that a typed message touches."""
+
+    def __init__(self) -> None:
+        self.room_io = SimpleNamespace(subscribed_fut=asyncio.get_running_loop().create_future())
+        self.answered: list[str] = []
+
+    @asynccontextmanager
+    async def _claim_user_turn(self):
+        yield
+
+    async def interrupt(self) -> None:
+        pass
+
+    def generate_reply(self, user_input: str) -> None:
+        self.answered.append(user_input)
+
+
+async def test_typed_message_waits_until_the_browser_hears_the_agent():
+    call = TypedCall()
+    message = SimpleNamespace(text="Refund?")
+    waiting = asyncio.create_task(answer_text_once_audible(call, message))
+    await asyncio.sleep(0.01)
+    assert call.answered == []
+
+    call.room_io.subscribed_fut.set_result(None)
+    await waiting
+    assert call.answered == ["Refund?"]
+
+
+async def test_typed_message_is_answered_even_if_the_browser_never_listens():
+    call = TypedCall()
+
+    await answer_text_once_audible(call, SimpleNamespace(text="Refund?"), patience=0.01)
+
+    assert call.answered == ["Refund?"]
+    assert not call.room_io.subscribed_fut.cancelled()
 
 
 async def test_session_accepts_every_model_setting(monkeypatch):
@@ -54,10 +105,3 @@ async def test_session_accepts_every_model_setting(monkeypatch):
 
     assert isinstance(session.llm, FallbackAdapter)
     assert session.stt.model == Settings().stt_model
-
-
-async def test_apology_is_a_playable_recording():
-    frames = [frame async for frame in recorded_apology()]
-
-    assert OUTAGE_RECORDING.exists()
-    assert 3 < sum(frame.duration for frame in frames) < 8

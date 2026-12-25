@@ -1,3 +1,4 @@
+import asyncio
 import logging
 from collections.abc import AsyncIterator, Callable
 from pathlib import Path
@@ -13,6 +14,7 @@ from livekit.agents import (
 )
 from livekit.agents.utils.audio import audio_frames_from_file
 from livekit.agents.voice import SpeechHandle
+from livekit.agents.voice.room_io import RoomOptions, TextInputEvent, TextInputOptions
 
 from voice_agent.config import Settings
 from voice_agent.errors import describe_error
@@ -25,8 +27,14 @@ APOLOGY = (
 )
 OUTAGE_RECORDING = Path(__file__).parent / "assets" / "outage.wav"
 
-# The fallback adapter has already tried every model, so retrying it only prolongs the silence.
-CONNECT_OPTIONS = SessionConnectOptions(llm_conn_options=APIConnectOptions(max_retry=0))
+_answer_text = TextInputOptions().text_input_cb
+
+CONNECT_OPTIONS = SessionConnectOptions(
+    # The fallback adapter has already tried every model: more retries only prolong the silence.
+    llm_conn_options=APIConnectOptions(max_retry=0),
+    # The default of 3 ends the call two seconds into an outage, in the middle of the apology.
+    max_unrecoverable_errors=10,
+)
 
 
 def create_session(settings: Settings) -> AgentSession:
@@ -68,7 +76,7 @@ def with_fallback(models: list[llm.LLM], first_token_timeout: float = 1.5) -> ll
 
 
 def announce_outages(
-    session: AgentSession, speak: Callable[..., SpeechHandle | None] | None = None
+    session: AgentSession, speak: Callable[..., SpeechHandle] | None = None
 ) -> None:
     """Play a recorded apology when nothing can answer: speech synthesis may be down as well."""
     speak = speak or session.say
@@ -79,15 +87,29 @@ def announce_outages(
         nonlocal apology
         _explain(event.error)
         is_outage = event.error.type in ("llm_error", "stt_error", "tts_error")
-        if not is_outage or event.error.recoverable or (apology and not apology.done()):
-            return
-        apology = speak(
-            APOLOGY, audio=recorded_apology(), allow_interruptions=False, add_to_chat_ctx=False
-        )
+        if is_outage and not event.error.recoverable and (apology is None or apology.done()):
+            apology = speak(APOLOGY, audio=recorded_apology(), add_to_chat_ctx=False)
 
 
 def recorded_apology() -> AsyncIterator[rtc.AudioFrame]:
     return audio_frames_from_file(str(OUTAGE_RECORDING), sample_rate=24000)
+
+
+def room_options() -> RoomOptions:
+    return RoomOptions(text_input=TextInputOptions(text_input_cb=answer_text_once_audible))
+
+
+async def answer_text_once_audible(
+    session: AgentSession, event: TextInputEvent, patience: float = 5.0
+) -> None:
+    """Hold back a typed message until the browser can hear the agent.
+
+    The message interrupts the greeting. In livekit-agents 1.9.7 an interruption before the
+    browser has subscribed to the agent's audio leaves the agent silent for the whole call.
+    """
+    if audible := session.room_io.subscribed_fut:
+        await asyncio.wait({audible}, timeout=patience)
+    await _answer_text(session, event)
 
 
 def _explain(failure: llm.LLMError) -> None:
