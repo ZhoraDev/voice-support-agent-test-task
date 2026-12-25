@@ -32,3 +32,15 @@ jobs:
           settings = Settings();
           retriever = load_retriever(settings.kb_dir, settings.embedding_model);
           assert retriever.search('refund for my domain')"
+      - name: Search works with Qdrant
+        run: |
+          touch .env.local
+          docker compose -f compose.yaml -f compose.qdrant.yaml run --rm agent python -c "
+          from voice_agent.config import Settings
+          from voice_agent.retrieval.loading import load_retriever
+          settings = Settings.from_env()
+          assert settings.qdrant_url
+          retriever = load_retriever(
+              settings.kb_dir, settings.embedding_model, settings.qdrant_url
+          )
+          assert retriever.search('refund for my domain')"

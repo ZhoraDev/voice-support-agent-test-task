@@ -24,7 +24,7 @@ server = AgentServer(
 
 def prewarm(process: JobProcess) -> None:
     settings = Settings.from_env()
-    retriever = load_retriever(settings.kb_dir, settings.embedding_model)
+    retriever = load_retriever(settings.kb_dir, settings.embedding_model, settings.qdrant_url)
     retriever.search("warm up")
     process.userdata["retriever"] = retriever
 

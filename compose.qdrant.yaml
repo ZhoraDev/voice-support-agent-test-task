@@ -1,0 +1,22 @@
+# Keeps article vectors in Qdrant instead of memory:
+# docker compose -f compose.yaml -f compose.qdrant.yaml up --build
+services:
+  qdrant:
+    image: qdrant/qdrant:v1.21.0
+    volumes: [qdrant:/qdrant/storage]
+    # Without a login, so only for this computer. Dashboard: http://127.0.0.1:6333/dashboard
+    ports: ["127.0.0.1:6333:6333"]
+    healthcheck:
+      test: [CMD, bash, -c, ": > /dev/tcp/127.0.0.1/6333"]
+      interval: 2s
+      timeout: 2s
+      retries: 15
+
+  agent:
+    environment:
+      QDRANT_URL: http://qdrant:6333
+    depends_on:
+      qdrant: { condition: service_healthy }
+
+volumes:
+  qdrant:

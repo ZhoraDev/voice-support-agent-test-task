@@ -57,6 +57,18 @@ CUSTOMER_ID=C-200
 
 `C-200` bought a plan 40 days ago, and `C-100` bought one 5 days ago. Then ask "Can I still get a refund for my plan?". The workflow itself is [workflows/support.yaml](workflows/support.yaml).
 
+### Vector database (optional)
+
+Off by default: the article vectors stay in memory. For 247 articles that is the better choice. Comparing a question with all 584 vectors takes 0.2 ms in memory and about 5 ms in a database, the whole search about 30 ms and 40 ms, and there is no extra service that can fail.
+
+The same search also runs on [Qdrant](https://qdrant.tech/), and one command switches it on:
+
+```shell
+docker compose -f compose.yaml -f compose.qdrant.yaml up --build
+```
+
+The first start uploads the vectors, and <http://127.0.0.1:6333/dashboard> shows them. Without Docker, run Qdrant yourself and set `QDRANT_URL`. A database starts to pay off with a knowledge base hundreds of times larger, with articles that change all the time, or with a separate knowledge base for every customer.
+
 ## Settings
 
 Set these in `.env.local` and start the agent again.
@@ -65,6 +77,7 @@ Set these in `.env.local` and start the agent again.
 |---|---|---|
 | `WORKFLOW` | `default` | A file name from `workflows/` |
 | `CUSTOMER_ID` | `C-100` | The caller, for the support workflow |
+| `QDRANT_URL` | empty | Address of a Qdrant database. Empty keeps the vectors in memory |
 | `STT_MODEL`, `LLM_MODEL`, `TTS_MODEL` | see [config.py](src/voice_agent/config.py) | Any LiveKit Inference model |
 | `PORT` | `8090` | Port of the web page. With Docker, set it in the shell |
 
@@ -91,7 +104,7 @@ src/voice_agent/
   agent.py              the agent: runs the workflow before every reply
   conversation.py       what the caller said, and what they heard
   claims.py             corrects the model when it announces something that did not happen
-  retrieval/            articles, index, hybrid search, query rewriting
+  retrieval/            articles, vectors, hybrid search, query rewriting
   workflow/             YAML workflow: validation, runner, nodes
   tools/                tool registry, tickets, CRM and billing stand-ins
   metrics/              per-turn latency and cost
@@ -99,7 +112,7 @@ src/voice_agent/
 kb/                     articles and the prebuilt search index
 workflows/              default.yaml, support.yaml
 eval/                   questions and evaluation scripts
-Dockerfile, compose.yaml
+Dockerfile, compose.yaml, compose.qdrant.yaml
 ```
 
 `retrieval`, `workflow` and the tools themselves do not depend on LiveKit. To rebuild the knowledge base from the dataset, run `uv run python -m scripts.build_kb`.

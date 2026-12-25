@@ -5,6 +5,7 @@ from tests.fakes import KeywordEmbedder
 from voice_agent.retrieval.chunks import Article, split_articles
 from voice_agent.retrieval.index import load_index, save_index
 from voice_agent.retrieval.search import HybridRetriever
+from voice_agent.retrieval.vectors import ArrayStore
 
 
 def article(id: str, title: str, text: str) -> Article:
@@ -34,7 +35,7 @@ def embedder():
 @pytest.fixture
 def retriever(embedder):
     vectors = embedder.embed_documents([f"{chunk.title}. {chunk.text}" for chunk in CHUNKS])
-    return HybridRetriever(ARTICLES, CHUNKS, vectors, embedder)
+    return HybridRetriever(ARTICLES, ArrayStore(ARTICLES, CHUNKS, vectors), embedder)
 
 
 def ids(hits):
@@ -66,7 +67,7 @@ def test_wrong_rewrite_does_not_hide_the_question(retriever):
 def test_exact_term_breaks_a_semantic_tie():
     indifferent = KeywordEmbedder()
     vectors = indifferent.embed_documents([chunk.text for chunk in CHUNKS])
-    retriever = HybridRetriever(ARTICLES, CHUNKS, vectors, indifferent)
+    retriever = HybridRetriever(ARTICLES, ArrayStore(ARTICLES, CHUNKS, vectors), indifferent)
 
     assert ids(retriever.search("Where is the DNS page?"))[0] == "mx-records"
 
@@ -90,7 +91,7 @@ def test_very_long_article_is_cut_at_a_line_break(embedder):
     chunks = split_articles([long])
     vectors = embedder.embed_documents([chunk.text for chunk in chunks])
 
-    [hit] = HybridRetriever([long], chunks, vectors, embedder).search("refund")
+    [hit] = HybridRetriever([long], ArrayStore([long], chunks, vectors), embedder).search("refund")
 
     assert len(hit.text) <= 9000
     assert hit.text.splitlines()[-1] in long.text.splitlines()

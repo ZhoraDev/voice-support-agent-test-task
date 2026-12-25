@@ -1,6 +1,8 @@
 """Compare search variants on real questions. Runs locally, without LiveKit credits.
 
 uv run python -m eval.retrieval
+
+With QDRANT_URL set, the variant in use also runs against that database.
 """
 
 import json
@@ -16,7 +18,9 @@ from voice_agent.config import Settings
 from voice_agent.retrieval.chunks import load_articles, split_articles
 from voice_agent.retrieval.embedding import FastEmbedder
 from voice_agent.retrieval.index import load_index
+from voice_agent.retrieval.loading import load_retriever
 from voice_agent.retrieval.search import HybridRetriever
+from voice_agent.retrieval.vectors import ArrayStore
 
 MIN_HIT_AT_3 = 0.80
 
@@ -64,7 +68,7 @@ def evaluate(retriever: HybridRetriever, cases: list[Case]) -> tuple[float, floa
 
 
 def main() -> int:
-    settings = Settings()
+    settings = Settings.from_env()
     articles = load_articles(settings.kb_dir / "articles.jsonl")
     chunks = split_articles(articles)
     vectors = load_index(settings.kb_dir / "index.npz", chunks, settings.embedding_model)
@@ -72,9 +76,17 @@ def main() -> int:
     cases = load_cases({article.title: article.id for article in articles})
 
     print(f"{'search':22}{'questions':22}{'n':>4}{'hit@1':>8}{'hit@3':>8}{'p50 ms':>8}")
+    store = ArrayStore(articles, chunks, vectors)
+    retrievers = {
+        name: HybridRetriever(articles, store, embedder, **weights)
+        for name, weights in WEIGHTS.items()
+    }
+    if settings.qdrant_url:
+        retrievers["used, in Qdrant"] = load_retriever(
+            settings.kb_dir, settings.embedding_model, settings.qdrant_url
+        )
     hit3 = 0.0
-    for name, weights in WEIGHTS.items():
-        retriever = HybridRetriever(articles, chunks, vectors, embedder, **weights)
+    for name, retriever in retrievers.items():
         for kind, items in cases.items():
             hit1, hit3_of_kind, p50 = evaluate(retriever, items)
             if kind == "human, rewritten":

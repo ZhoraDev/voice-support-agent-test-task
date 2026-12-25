@@ -5,8 +5,9 @@ import bm25s
 import numpy as np
 import Stemmer
 
-from voice_agent.retrieval.chunks import Article, Chunk
+from voice_agent.retrieval.chunks import Article
 from voice_agent.retrieval.embedding import Embedder
+from voice_agent.retrieval.vectors import VectorStore
 
 MAX_ARTICLE_CHARS = 9000
 
@@ -25,20 +26,17 @@ class HybridRetriever:
     def __init__(
         self,
         articles: Sequence[Article],
-        chunks: Sequence[Chunk],
-        vectors: np.ndarray,
+        store: VectorStore,
         embedder: Embedder,
         *,
         dense_weight: float = 1.0,
         lexical_weight: float = 0.15,
     ) -> None:
         self._articles = articles
-        self._vectors = vectors
+        self._store = store
         self._embedder = embedder
         self._dense_weight = dense_weight
         self._lexical_weight = lexical_weight
-        position = {article.id: i for i, article in enumerate(articles)}
-        self._chunk_article = np.array([position[chunk.article_id] for chunk in chunks])
         self._stemmer = Stemmer.Stemmer("english")
         self._bm25 = bm25s.BM25()
         # Titles are repeated to weigh more than the body.
@@ -47,18 +45,11 @@ class HybridRetriever:
 
     def search(self, question: str, rewritten: str | None = None, k: int = 3) -> list[Hit]:
         """Rank by the question and by its rewritten form, a guess at the article title."""
-        dense = self._dense_scores(question)
-        if rewritten:
-            dense = dense + self._dense_scores(rewritten)
+        queries = [question, rewritten] if rewritten else [question]
+        dense = sum(self._store.article_scores([self._embedder.embed_query(q) for q in queries]))
         lexical = self._lexical_scores(rewritten or question)
         scores = self._dense_weight * _zscore(dense) + self._lexical_weight * _zscore(lexical)
         return [self._hit(self._articles[i]) for i in np.argsort(-scores)[:k]]
-
-    def _dense_scores(self, text: str) -> np.ndarray:
-        similarity = self._vectors @ self._embedder.embed_query(text)
-        best = np.full(len(self._articles), -1.0)
-        np.maximum.at(best, self._chunk_article, similarity)
-        return best
 
     def _lexical_scores(self, text: str) -> np.ndarray:
         [tokens] = self._tokenize([text])

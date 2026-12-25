@@ -10,6 +10,7 @@ from voice_agent.assembly import create_agent
 from voice_agent.config import Settings
 from voice_agent.retrieval.chunks import Article, split_articles
 from voice_agent.retrieval.search import HybridRetriever
+from voice_agent.retrieval.vectors import ArrayStore
 
 ARTICLES = [
     Article("domain", "https://example.com/domain", "Domain Refunds", "Domains are final sale."),
@@ -40,7 +41,8 @@ def make_agent(rewrites):
             embedder = KeywordEmbedder("domain", "plan", "refund")
             chunks = split_articles(ARTICLES)
             vectors = embedder.embed_documents([chunk.text for chunk in chunks])
-            retriever = HybridRetriever(ARTICLES, chunks, vectors, embedder)
+            store = ArrayStore(ARTICLES, chunks, vectors)
+            retriever = HybridRetriever(ARTICLES, store, embedder)
         return create_agent(Settings(), retriever, complete, **options)
 
     return make

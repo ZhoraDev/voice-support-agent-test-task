@@ -78,6 +78,16 @@ Share of questions whose right article is among the top three. Free to repeat: `
 
 The first and last rows differ by one question, so the BM25 weight is a safeguard for exact terms rather than a proven gain. Without rewriting, the question alone finds the right article for 4 of 10 follow-ups. When the rewrite is late, the previous question stands in for it and finds 9 of 10.
 
+The same search on Qdrant, measured in containers on one computer with 60 questions and their rewrites:
+
+| | In memory (default) | Qdrant |
+|---|---|---|
+| Comparing vectors | 0.2 ms | 5–6 ms |
+| Whole search | 29–32 ms | 37–43 ms |
+| Right article in the top three: human, rewritten, synthetic, follow-ups | 82%, 85%, 98%, 100% | the same |
+
+Qdrant returns the 100 closest chunks instead of all 584, so the order of articles sometimes differs. When the previous question stands in for a late rewrite, that costs one follow-up of 10.
+
 ## Model choices
 
 Short probes, good enough to rule options out rather than to rank them.

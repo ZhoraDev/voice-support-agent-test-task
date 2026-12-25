@@ -33,7 +33,7 @@ LiveKit Agents carries the audio and streams between the models. The project add
 
 **Rewrite, then search by meaning with a little weight on exact words.** "And for my plan?" means nothing alone, so a fast model first turns the question into an article title. Equal weights did worse than semantic search alone, so BM25 gets 0.15: a safeguard for exact terms, not a proven gain ([numbers](metrics.md#search)).
 
-**Give the model whole articles.** Keeping headings and numbered steps improved answers more than any change to search. For 247 articles a NumPy array is enough, so there is no vector database.
+**Give the model whole articles.** Keeping headings and numbered steps improved answers more than any change to search. For 247 articles a NumPy array is faster than a vector database, so Qdrant is only an [option](../README.md#vector-database-optional).
 
 **Code owns every action.** The model interprets what the caller wants. Code checks that they heard this exact draft and answered it, creates the ticket once, and speaks the result. If the model still announces something that did not happen, a small decision model notices and code corrects it aloud.
 
