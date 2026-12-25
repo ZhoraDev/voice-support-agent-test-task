@@ -1,5 +1,5 @@
 import pytest
-from livekit.agents import APIStatusError
+from livekit.agents import APIConnectionError, APIStatusError
 
 from voice_agent.errors import describe_error
 
@@ -22,6 +22,14 @@ def test_short_term_limit_is_not_reported_as_spent_credits(body):
 
     assert "wait a minute" in message
     assert "credits" not in message
+
+
+def test_cause_is_found_behind_the_error_raised_after_retries():
+    quota = "LLM token credit quota exceeded, category: MaxGatewayCredits, remaining_limit: 0"
+    after_retries = APIConnectionError("failed after 4 attempts")
+    after_retries.__cause__ = APIStatusError("Error code: 429", status_code=429, body=quota)
+
+    assert "credits" in describe_error(after_retries)
 
 
 @pytest.mark.parametrize(
