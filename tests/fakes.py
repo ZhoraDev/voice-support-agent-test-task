@@ -1,13 +1,25 @@
+import asyncio
 from typing import Any
 
 import numpy as np
-from livekit.agents import DEFAULT_API_CONNECT_OPTIONS, APIConnectOptions, llm
+from livekit.agents import (
+    DEFAULT_API_CONNECT_OPTIONS,
+    APIConnectionError,
+    APIConnectOptions,
+    llm,
+)
+
+HANG = object()
+FAIL = object()
 
 
 class ScriptedLLM(llm.LLM):
-    """Replies with fixed lines and records every request the session sends."""
+    """Replies with fixed lines and records every request the session sends.
 
-    def __init__(self, *replies: str) -> None:
+    HANG instead of a line never answers, FAIL raises a connection error.
+    """
+
+    def __init__(self, *replies: str | object) -> None:
         super().__init__()
         self._replies = iter(replies)
         self.requests: list[llm.ChatContext] = []
@@ -31,11 +43,15 @@ class ScriptedLLM(llm.LLM):
 
 
 class _ScriptedStream(llm.LLMStream):
-    def __init__(self, owner: ScriptedLLM, *, reply: str, **kwargs: Any) -> None:
+    def __init__(self, owner: ScriptedLLM, *, reply: str | object, **kwargs: Any) -> None:
         super().__init__(owner, **kwargs)
         self._reply = reply
 
     async def _run(self) -> None:
+        if self._reply is HANG:
+            await asyncio.sleep(3600)
+        if self._reply is FAIL:
+            raise APIConnectionError("provider is down")
         delta = llm.ChoiceDelta(role="assistant", content=self._reply)
         self._event_ch.send_nowait(llm.ChatChunk(id="scripted", delta=delta))
 
