@@ -1,6 +1,7 @@
-"""Build kb/articles.jsonl from the WixQA help center corpus (MIT, Wix.com Ltd.)."""
+"""Build the knowledge base and its search index from the WixQA help center corpus."""
 
 import json
+import os
 import re
 from dataclasses import asdict
 from html.parser import HTMLParser
@@ -8,11 +9,13 @@ from pathlib import Path
 
 from huggingface_hub import hf_hub_download
 
-from voice_agent.retrieval.chunks import Article
+from voice_agent.config import Settings
+from voice_agent.retrieval.chunks import Article, split_articles
+from voice_agent.retrieval.embedding import FastEmbedder
+from voice_agent.retrieval.index import embedding_text, save_index
 
 DATASET = "Wix/WixQA"
 REVISION = "d662dc42479c14e202eccd832f8c4b66a035c4cc"
-KB_DIR = Path(__file__).parents[1] / "kb"
 
 _IN_SCOPE = re.compile(
     r"\b(premium|studio plan|site plan|domains?|dns|name ?servers?|refunds?|billing|invoices?"
@@ -113,9 +116,15 @@ def write_jsonl(path: Path, rows: list[dict]) -> None:
 
 
 def main() -> None:
+    settings = Settings()
     articles = select_articles(fetch("wix_kb_corpus/wix_kb_corpus.jsonl"))
-    write_jsonl(KB_DIR / "articles.jsonl", [asdict(article) for article in articles])
-    print(f"{len(articles)} articles written to {KB_DIR}")
+    write_jsonl(settings.kb_dir / "articles.jsonl", [asdict(article) for article in articles])
+
+    chunks = split_articles(articles)
+    print(f"{len(articles)} articles, {len(chunks)} chunks; embedding takes a few minutes")
+    embedder = FastEmbedder(settings.embedding_model, threads=os.cpu_count() or 2)
+    vectors = embedder.embed_documents([embedding_text(chunk) for chunk in chunks])
+    save_index(settings.kb_dir / "index.npz", chunks, vectors, settings.embedding_model)
 
 
 if __name__ == "__main__":

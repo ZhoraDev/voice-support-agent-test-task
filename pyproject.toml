@@ -4,7 +4,11 @@ version = "0.1.0"
 description = "Voice assistant that answers support questions from a document knowledge base, built on LiveKit Agents"
 requires-python = ">=3.12"
 dependencies = [
+    "bm25s>=0.2",
+    "fastembed>=0.7",
     "livekit-agents>=1.9.7,<2",
+    "numpy>=2",
+    "pystemmer>=3.0",
     "python-dotenv>=1.1",
 ]
 

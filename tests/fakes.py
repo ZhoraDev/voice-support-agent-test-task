@@ -1,5 +1,6 @@
 from typing import Any
 
+import numpy as np
 from livekit.agents import DEFAULT_API_CONNECT_OPTIONS, APIConnectOptions, llm
 
 
@@ -45,3 +46,18 @@ def texts(chat_ctx: llm.ChatContext, role: str) -> list[str]:
         for item in chat_ctx.items
         if item.type == "message" and item.role == role
     ]
+
+
+class KeywordEmbedder:
+    """Deterministic stand-in for the embedding model: one dimension per keyword."""
+
+    def __init__(self, *keywords: str) -> None:
+        self._keywords = keywords
+
+    def embed_query(self, text: str) -> np.ndarray:
+        found = [float(keyword in text.lower()) for keyword in self._keywords]
+        vector = np.array([*found, 0.1], dtype=np.float32)
+        return vector / np.linalg.norm(vector)
+
+    def embed_documents(self, texts: list[str]) -> np.ndarray:
+        return np.stack([self.embed_query(text) for text in texts])
