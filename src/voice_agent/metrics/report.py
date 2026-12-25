@@ -30,7 +30,7 @@ _STAGES: dict[str, Callable[[Row], float]] = {
 
 def load_rows(folder: Path) -> list[Row]:
     return [
-        json.loads(line)
+        {"call": path.stem, **json.loads(line)}
         for path in sorted(folder.glob("*.jsonl"))
         for line in path.read_text(encoding="utf-8").splitlines()
     ]
@@ -64,9 +64,11 @@ def render(rows: list[Row]) -> str:
     lines = [f"{'stage, seconds':34}{'n':>4}{'p50':>8}{'p95':>8}"]
     for name, (count, p50, p95) in summarize(rows).items():
         lines.append(f"{name:34}{count:4}{p50:8.2f}{p95:8.2f}")
-    costs = [row["cost_usd"] for row in rows if row["kind"] == "usage" and row["cost_usd"]]
+    # Rows hold the running total of a call, so the last one is the whole call.
+    costs = {row["call"]: row["cost_usd"] for row in rows if row.get("cost_usd")}
     if costs:
-        lines.append(f"${np.mean(costs):.3f} per call on average, {len(costs)} calls")
+        average = float(np.mean(list(costs.values())))
+        lines.append(f"${average:.3f} per call on average, {len(costs)} calls")
     return "\n".join(lines)
 
 

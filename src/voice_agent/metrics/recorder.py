@@ -5,7 +5,6 @@ from typing import Any
 
 from livekit.agents import (
     AgentSession,
-    CloseEvent,
     ConversationItemAddedEvent,
     SessionUsageUpdatedEvent,
 )
@@ -54,11 +53,6 @@ class TurnRecorder:
         def on_usage(event: SessionUsageUpdatedEvent) -> None:
             self._usage = event.usage
 
-        @session.on("close")
-        def on_close(_: CloseEvent) -> None:
-            if self._usage:
-                self._write(kind="usage", cost_usd=estimate_cost(self._usage))
-
     def on_message(self, message: ChatMessage) -> None:
         if message.role == "user":
             self._user = dict(message.metrics)
@@ -76,6 +70,8 @@ class TurnRecorder:
                         if name in message.metrics
                     },
                     nodes=self._node_timings(),
+                    # Cost of the call so far: a call can end without a closing event.
+                    cost_usd=estimate_cost(self._usage) if self._usage else None,
                 )
 
     def _write(self, **row: Any) -> None:

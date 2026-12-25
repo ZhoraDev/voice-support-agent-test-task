@@ -1,7 +1,8 @@
 import json
 
 import pytest
-from livekit.agents import AgentSession, SessionUsageUpdatedEvent
+from livekit.agents import AgentSession, ConversationItemAddedEvent, SessionUsageUpdatedEvent
+from livekit.agents.inference import OverlappingSpeechEvent
 from livekit.agents.llm import ChatMessage
 from livekit.agents.metrics import (
     AgentSessionUsage,
@@ -85,12 +86,16 @@ async def test_session_events_are_recorded(recorder, path):
     recorder.attach(session)
 
     session.emit("session_usage_updated", SessionUsageUpdatedEvent(usage=USAGE))
-    await session.aclose()
-    session.emit("close", None)
+    session.emit("overlapping_speech", OverlappingSpeechEvent(detection_delay=0.1))
+    session.emit(
+        "overlapping_speech", OverlappingSpeechEvent(is_interruption=True, detection_delay=0.26)
+    )
+    for item in (message("user", **USER), message("assistant", **REPLY)):
+        session.emit("conversation_item_added", ConversationItemAddedEvent(item=item))
 
-    [row] = load_rows(path.parent)
-    assert row["kind"] == "usage"
-    assert row["cost_usd"] == pytest.approx(0.30 + 0.12 + 1.5 + 0.075)
+    interruption, turn = load_rows(path.parent)
+    assert (interruption["kind"], interruption["detection_delay"]) == ("interruption", 0.26)
+    assert turn["cost_usd"] == pytest.approx(0.30 + 0.12 + 1.5 + 0.075)
 
 
 def test_model_without_a_known_price_is_reported_as_unknown():
@@ -117,8 +122,10 @@ def test_report_lists_interruptions_and_cost():
     text = render(
         [
             {"kind": "interruption", "detection_delay": 0.26},
-            {"kind": "usage", "cost_usd": 0.04},
-            {"kind": "usage", "cost_usd": 0.02},
+            {"kind": "turn", "call": "a", "cost_usd": 0.01},
+            {"kind": "turn", "call": "a", "cost_usd": 0.04},
+            {"kind": "turn", "call": "b", "cost_usd": 0.02},
+            {"kind": "turn", "call": "c", "cost_usd": None},
         ]
     )
 
@@ -128,6 +135,6 @@ def test_report_lists_interruptions_and_cost():
 
 def test_report_reads_every_call_in_the_folder(tmp_path):
     for name in ("a", "b"):
-        (tmp_path / f"{name}.jsonl").write_text(json.dumps({"kind": "turn", "call": name}) + "\n")
+        (tmp_path / f"{name}.jsonl").write_text(json.dumps({"kind": "turn"}) + "\n")
 
     assert [row["call"] for row in load_rows(tmp_path)] == ["a", "b"]
