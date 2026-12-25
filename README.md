@@ -69,6 +69,8 @@ docker compose -f compose.yaml -f compose.qdrant.yaml up --build
 
 The first start uploads the vectors, and <http://127.0.0.1:6333/dashboard> shows them. Without Docker, run Qdrant yourself and set `QDRANT_URL`. A database starts to pay off with a knowledge base hundreds of times larger, with articles that change all the time, or with a separate knowledge base for every customer.
 
+Why Qdrant: it runs as one container without an account, and its Python client has an in-memory mode, so the tests need no server. With PostgreSQL already in place, pgvector would be the simpler choice.
+
 ## Settings
 
 Set these in `.env.local` and start the agent again.
@@ -93,6 +95,8 @@ The tests and evaluations run with uv, outside Docker.
 | `uv run python -m eval.answers` | Answers to 183 questions, graded by a second model | About $0.40 |
 | `WORKFLOW=support lk agent simulate audio --scenarios eval/calls.yaml src/voice_agent/main.py` | Spoken calls with interruptions; needs the [LiveKit CLI](https://docs.livekit.io/intro/basics/cli/) | 60 free turns a month, plus a few cents |
 | `uv run python -m voice_agent.metrics.report` | Latency per stage for the calls you made. With Docker: `docker compose exec agent python -m voice_agent.metrics.report` | Free |
+
+On every push to `main`, [CI](.github/workflows/ci.yml) runs the linter and the offline tests, builds the Docker image, and searches both in memory and in a real Qdrant. It needs no keys and spends no credits.
 
 The free LiveKit plan includes $2.50 of model usage a month, enough for about 50 calls of eight turns. When it runs out, the agent says that it has a technical problem, and the log explains why.
 
