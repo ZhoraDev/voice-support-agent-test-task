@@ -8,16 +8,19 @@ from voice_agent.tools.tickets import TicketDesk
 DRAFT = {"subject": "Refund request", "description": "Premium plan, bought 5 days ago."}
 
 
-class Call:
-    """What the desk needs to know about the conversation."""
+class Caller:
+    """Knows which read-outs the caller heard to the end and answered."""
 
-    turn = 1
-    heard = True
+    def __init__(self) -> None:
+        self.answered: set[str] = set()
+
+    def heard(self, read_out: str) -> None:
+        self.answered.add(read_out)
 
 
 @pytest.fixture
-def call():
-    return Call()
+def caller():
+    return Caller()
 
 
 @pytest.fixture
@@ -26,83 +29,90 @@ def created():
 
 
 @pytest.fixture
-def make_desk(call, created):
+def make_desk(caller, created):
     def make(create=None) -> ToolRegistry:
         async def store(draft) -> str:
             await asyncio.sleep(0)
             created.append(draft.subject)
             return f"T-{1000 + len(created)}"
 
-        desk = TicketDesk(lambda: call.turn, lambda: call.heard, create or store)
+        desk = TicketDesk(caller.answered.__contains__, create or store)
         return ToolRegistry(desk.tools())
 
     return make
 
 
-async def draft(registry) -> str:
-    return (await registry.call("draft_ticket", DRAFT)).data["draft_id"]
+async def draft(registry, **changes) -> tuple[str, str]:
+    result = await registry.call("draft_ticket", {**DRAFT, **changes})
+    return result.data["draft_id"], result.say
+
+
+async def submit(registry, draft_id):
+    return await registry.call("submit_ticket", {"draft_id": draft_id})
 
 
 async def test_draft_is_read_out_and_nothing_is_created(make_desk, created):
-    result = await make_desk().call("draft_ticket", DRAFT)
+    _, read_out = await draft(make_desk())
 
-    assert result.say == (
+    assert read_out == (
         "The ticket says: Refund request. Premium plan, bought 5 days ago. Should I submit it?"
     )
     assert created == []
 
 
-async def test_confirmed_draft_becomes_one_ticket(make_desk, call, created):
+async def test_confirmed_draft_becomes_one_ticket(make_desk, caller, created):
     registry = make_desk()
-    draft_id = await draft(registry)
-    call.turn = 2
+    draft_id, read_out = await draft(registry)
+    caller.heard(read_out)
 
-    result = await registry.call("submit_ticket", {"draft_id": draft_id})
+    result = await submit(registry, draft_id)
 
     assert result.data == {"submitted": True, "ticket_id": "T-1001"}
     assert "T-1001" in result.say
     assert created == ["Refund request"]
 
 
-async def test_submit_without_a_new_user_message_is_refused(make_desk, created):
+async def test_draft_that_was_not_heard_is_read_out_again(make_desk, caller, created):
     registry = make_desk()
+    draft_id, read_out = await draft(registry)
 
-    result = await registry.call("submit_ticket", {"draft_id": await draft(registry)})
-
-    assert result.data == {"submitted": False}
-    assert result.say.startswith("It is not submitted yet.")
+    refused = await submit(registry, draft_id)
+    assert refused.data == {"submitted": False}
+    assert refused.say == f"It is not submitted yet. {read_out}"
     assert created == []
 
+    caller.heard(read_out)
+    assert (await submit(registry, draft_id)).data["submitted"] is True
 
-async def test_interrupted_read_back_does_not_count_as_confirmed(make_desk, call, created):
+
+async def test_replaced_draft_cannot_be_submitted(make_desk, caller, created):
     registry = make_desk()
-    draft_id = await draft(registry)
-    call.turn, call.heard = 2, False
+    old, old_read_out = await draft(registry)
+    new, new_read_out = await draft(registry, subject="DNS problem")
+    caller.heard(old_read_out)
+    caller.heard(new_read_out)
 
-    refused = await registry.call("submit_ticket", {"draft_id": draft_id})
-    call.turn, call.heard = 3, True
-    accepted = await registry.call("submit_ticket", {"draft_id": draft_id})
+    with pytest.raises(ToolFailure, match=f"replaced by {new}"):
+        await submit(registry, old)
+    await submit(registry, new)
 
-    assert "Premium plan, bought 5 days ago" in refused.say
-    assert accepted.data["submitted"] is True
-    assert len(created) == 1
+    assert created == ["DNS problem"]
 
 
-async def test_parallel_and_repeated_submits_create_one_ticket(make_desk, call, created):
+async def test_parallel_and_repeated_submits_create_one_ticket(make_desk, caller, created):
     registry = make_desk()
-    draft_id = await draft(registry)
-    call.turn = 2
+    draft_id, read_out = await draft(registry)
+    caller.heard(read_out)
 
-    first, second = await asyncio.gather(
-        *(registry.call("submit_ticket", {"draft_id": draft_id}) for _ in range(2))
-    )
-    third = await registry.call("submit_ticket", {"draft_id": draft_id})
+    first, second = await asyncio.gather(submit(registry, draft_id), submit(registry, draft_id))
+    await draft(registry, subject="Another one")
+    third = await submit(registry, draft_id)
 
     assert first.data == second.data == third.data
     assert len(created) == 1
 
 
-async def test_failed_creation_is_admitted_and_can_be_retried(make_desk, call):
+async def test_failed_creation_is_admitted_and_can_be_retried(make_desk, caller):
     attempts = []
 
     async def flaky(draft) -> str:
@@ -112,11 +122,11 @@ async def test_failed_creation_is_admitted_and_can_be_retried(make_desk, call):
         return "T-7"
 
     registry = make_desk(flaky)
-    draft_id = await draft(registry)
-    call.turn = 2
+    draft_id, read_out = await draft(registry)
+    caller.heard(read_out)
 
-    failed = await registry.call("submit_ticket", {"draft_id": draft_id})
-    retried = await registry.call("submit_ticket", {"draft_id": draft_id})
+    failed = await submit(registry, draft_id)
+    retried = await submit(registry, draft_id)
 
     assert failed.data == {"submitted": False}
     assert "isn't responding" in failed.say
@@ -126,4 +136,4 @@ async def test_failed_creation_is_admitted_and_can_be_retried(make_desk, call):
 
 async def test_unknown_draft_is_an_error(make_desk):
     with pytest.raises(ToolFailure, match="draft_ticket"):
-        await make_desk().call("submit_ticket", {"draft_id": "D-9"})
+        await submit(make_desk(), "D-9")

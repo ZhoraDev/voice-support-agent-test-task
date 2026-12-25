@@ -13,7 +13,6 @@ class Draft:
     id: str
     subject: str
     description: str
-    turn: int
     ticket_id: str | None = None
 
     def read_out(self) -> str:
@@ -29,18 +28,16 @@ async def create_demo_ticket(draft: Draft) -> str:
 class TicketDesk:
     """Creates a ticket only after the user heard the draft and answered.
 
-    The model decides whether the answer means yes. Code checks that there was an answer, and
-    code speaks the outcome, so the model cannot announce a ticket that does not exist.
+    The model decides whether the answer means yes. Code checks that there was an answer and
+    speaks the outcome of every call, because the model was seen announcing a refused ticket.
     """
 
     def __init__(
         self,
-        turn: Callable[[], int],
-        last_reply_heard: Callable[[], bool],
+        heard_and_answered: Callable[[str], bool],
         create: Callable[[Draft], Awaitable[str]] = create_demo_ticket,
     ) -> None:
-        self._turn = turn
-        self._last_reply_heard = last_reply_heard
+        self._heard_and_answered = heard_and_answered
         self._create = create
         self._drafts: dict[str, Draft] = {}
         self._submitting = asyncio.Lock()
@@ -50,7 +47,6 @@ class TicketDesk:
             id=f"D-{len(self._drafts) + 1}",
             subject=subject.strip().rstrip("."),
             description=description.strip(),
-            turn=self._turn(),
         )
         self._drafts[draft.id] = draft
         return ToolResult(
@@ -64,7 +60,10 @@ class TicketDesk:
             raise ToolFailure("there is no such draft; call draft_ticket first")
         async with self._submitting:
             if draft.ticket_id is None:
-                if self._turn() <= draft.turn or not self._last_reply_heard():
+                newest = next(reversed(self._drafts))
+                if draft.id != newest:
+                    raise ToolFailure(f"{draft.id} was replaced by {newest}")
+                if not self._heard_and_answered(draft.read_out()):
                     return ToolResult(
                         {"submitted": False}, say=f"It is not submitted yet. {draft.read_out()}"
                     )

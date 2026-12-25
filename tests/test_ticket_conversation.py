@@ -66,6 +66,20 @@ async def test_yes_over_an_interrupted_read_back_creates_nothing(agent):
         assert said(session)[-1].startswith("It is not submitted yet. The ticket says:")
 
 
+async def test_yes_after_a_read_out_that_was_never_spoken_creates_nothing(agent):
+    async with AgentSession(llm=ScriptedLLM(DRAFT, SUBMIT)) as session:
+        await session.start(agent, capture_run=True)
+        await session.run(user_input="Open a ticket for a refund")
+        # What history looks like when speech synthesis fails before the first sound.
+        chat_ctx = session.history.copy()
+        chat_ctx.items = [item for item in chat_ctx.items if "ticket says" not in str(item)]
+        session.history.items[:] = chat_ctx.items
+        await agent.update_chat_ctx(chat_ctx)
+        await session.run(user_input="Yes")
+
+        assert said(session)[-1].startswith("It is not submitted yet. The ticket says:")
+
+
 async def test_unknown_draft_is_left_to_the_model(agent):
     async with AgentSession(llm=ScriptedLLM(SUBMIT, MODEL_SPOKE)) as session:
         await session.start(agent, capture_run=True)

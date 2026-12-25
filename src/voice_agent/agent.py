@@ -41,7 +41,8 @@ If a procedure has many steps, give where to go and the main action, then offer 
 If the message is unintelligible, ask the user to repeat.
 When the user asks for a support ticket, call draft_ticket right away, even if the documentation \
 also shows how they could do it themselves. The draft is read out to them. Call submit_ticket only \
-after they agree in a later message."""
+after they agree in a later message. Only submit_ticket creates a ticket: never say yourself that \
+one was submitted."""
 
 
 class SupportAgent(Agent):

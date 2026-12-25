@@ -2,7 +2,7 @@ from livekit.agents import ChatContext, llm
 
 from voice_agent.agent import SupportAgent
 from voice_agent.config import Settings
-from voice_agent.conversation import last_reply_heard, user_turns
+from voice_agent.conversation import heard_and_answered
 from voice_agent.retrieval.rewrite import Complete, QueryRewriter
 from voice_agent.retrieval.search import HybridRetriever
 from voice_agent.tools.adapter import as_function_tools
@@ -20,10 +20,7 @@ def create_agent(
     complete: Complete,
     rewrite_timeout: float = 0.1,
 ) -> SupportAgent:
-    desk = TicketDesk(
-        turn=lambda: user_turns(agent.session.history),
-        last_reply_heard=lambda: last_reply_heard(agent.session.history),
-    )
+    desk = TicketDesk(lambda read_out: heard_and_answered(agent.session.history, read_out))
     registry = ToolRegistry([*support_tools(), *desk.tools()])
     rewriter = QueryRewriter(complete, rewrite_timeout)
     handlers = {
