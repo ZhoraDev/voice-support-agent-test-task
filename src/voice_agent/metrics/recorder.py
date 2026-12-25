@@ -1,5 +1,5 @@
 import json
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import Any
 
@@ -7,12 +7,14 @@ from livekit.agents import (
     AgentSession,
     ConversationItemAddedEvent,
     SessionUsageUpdatedEvent,
+    llm,
 )
 from livekit.agents.inference import OverlappingSpeechEvent
 from livekit.agents.llm import ChatMessage
 from livekit.agents.metrics import (
-    AgentSessionUsage,
     LLMModelUsage,
+    ModelUsage,
+    ModelUsageCollector,
     STTModelUsage,
     TTSModelUsage,
 )
@@ -26,7 +28,10 @@ _LLM_PRICES = {  # per million input, cached input and output tokens
     "openai/gpt-6-luna": (0.10, 0.01, 0.50),
 }
 _TTS_PRICES = {"fishaudio/s3-pro": 15.0}  # per million characters
-_STT_PRICES = {"assemblyai/assemblyai-stt-3-7-realtime-agent": 0.0075}  # per minute
+_STT_PRICES = {  # per minute
+    "assemblyai/assemblyai-stt-3-7-realtime-agent": 0.0075,
+    "deepgram/nova-3": 0.0048,
+}
 
 
 class TurnRecorder:
@@ -36,7 +41,12 @@ class TurnRecorder:
         self._path = path
         self._node_timings = node_timings
         self._user: dict[str, Any] = {}
-        self._usage: AgentSessionUsage | None = None
+        self._session_usage: list[ModelUsage] = []
+        self._other_usage = ModelUsageCollector()
+
+    def include(self, model: llm.LLM) -> None:
+        """Add the cost of a model that is used outside the session."""
+        model.on("metrics_collected", self._other_usage.collect)
 
     def attach(self, session: AgentSession) -> None:
         @session.on("conversation_item_added")
@@ -51,7 +61,7 @@ class TurnRecorder:
 
         @session.on("session_usage_updated")
         def on_usage(event: SessionUsageUpdatedEvent) -> None:
-            self._usage = event.usage
+            self._session_usage = event.usage.model_usage
 
     def on_message(self, message: ChatMessage) -> None:
         if message.role == "user":
@@ -71,7 +81,7 @@ class TurnRecorder:
                     },
                     nodes=self._node_timings(),
                     # Cost of the call so far: a call can end without a closing event.
-                    cost_usd=estimate_cost(self._usage) if self._usage else None,
+                    cost_usd=estimate_cost([*self._session_usage, *self._other_usage.flatten()]),
                 )
 
     def _write(self, **row: Any) -> None:
@@ -80,10 +90,10 @@ class TurnRecorder:
             file.write(json.dumps(row) + "\n")
 
 
-def estimate_cost(usage: AgentSessionUsage) -> float | None:
+def estimate_cost(usage: Iterable[ModelUsage]) -> float | None:
     """Price one call in USD, or return None when a model has no known price."""
     total = 0.0
-    for item in usage.model_usage:
+    for item in usage:
         try:
             match item:
                 case LLMModelUsage():

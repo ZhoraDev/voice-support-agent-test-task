@@ -6,11 +6,14 @@ from livekit.agents.inference import OverlappingSpeechEvent
 from livekit.agents.llm import ChatMessage
 from livekit.agents.metrics import (
     AgentSessionUsage,
+    LLMMetrics,
     LLMModelUsage,
     STTModelUsage,
     TTSModelUsage,
 )
+from livekit.agents.metrics.base import Metadata
 
+from tests.fakes import ScriptedLLM
 from voice_agent.metrics.recorder import TurnRecorder, estimate_cost
 from voice_agent.metrics.report import load_rows, render, summarize
 
@@ -98,12 +101,39 @@ async def test_session_events_are_recorded(recorder, path):
     assert turn["cost_usd"] == pytest.approx(0.30 + 0.12 + 1.5 + 0.075)
 
 
+async def test_cost_includes_the_model_that_rewrites_questions(recorder, path):
+    rewriter = ScriptedLLM()
+    recorder.include(rewriter)
+    rewriter.emit(
+        "metrics_collected",
+        LLMMetrics(
+            label="",
+            request_id="",
+            timestamp=0,
+            duration=0,
+            ttft=0,
+            cancelled=False,
+            completion_tokens=0,
+            prompt_tokens=1_000_000,
+            prompt_cached_tokens=0,
+            total_tokens=1_000_000,
+            tokens_per_second=0,
+            metadata=Metadata(model_name="google/gemma-4-31b-it", model_provider="livekit"),
+        ),
+    )
+    recorder.on_message(message("user", **USER))
+    recorder.on_message(message("assistant", **REPLY))
+
+    [turn] = load_rows(path.parent)
+    assert turn["cost_usd"] == pytest.approx(0.40)
+
+
 def test_model_without_a_known_price_is_reported_as_unknown():
     usage = AgentSessionUsage(
         model_usage=[TTSModelUsage(provider="livekit", model="new/voice", characters_count=5)]
     )
 
-    assert estimate_cost(usage) is None
+    assert estimate_cost(usage.model_usage) is None
 
 
 def test_report_separates_the_graph_from_the_model():
@@ -125,12 +155,13 @@ def test_report_lists_interruptions_and_cost():
             {"kind": "turn", "call": "a", "cost_usd": 0.01},
             {"kind": "turn", "call": "a", "cost_usd": 0.04},
             {"kind": "turn", "call": "b", "cost_usd": 0.02},
+            {"kind": "turn", "call": "c", "cost_usd": 0.01},
             {"kind": "turn", "call": "c", "cost_usd": None},
         ]
     )
 
     assert "interruption detected" in text and "0.26" in text
-    assert "$0.030 per call" in text
+    assert "$0.030 per call on average, 2 calls, 1 with an unknown price" in text
 
 
 def test_report_reads_every_call_in_the_folder(tmp_path):

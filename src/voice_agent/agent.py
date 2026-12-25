@@ -5,6 +5,7 @@ from typing import Any
 from livekit.agents import (
     Agent,
     ChatContext,
+    ConversationItemAddedEvent,
     FlushSentinel,
     ModelSettings,
     UserInputTranscribedEvent,
@@ -59,6 +60,7 @@ class SupportAgent(Agent):
         self._runner = runner
         self._rewriter = rewriter
         self._inputs = inputs or {}
+        self._segments: list[str] = []
         self._utterance: Utterance | None = None
         self._state: TurnState | None = None
 
@@ -72,13 +74,21 @@ class SupportAgent(Agent):
 
     async def on_enter(self) -> None:
         self.session.on("user_input_transcribed", self._start_rewrite_early)
+        self.session.on("conversation_item_added", self._forget_segments)
         self.session.say(GREETING)
 
     def _start_rewrite_early(self, event: UserInputTranscribedEvent) -> None:
+        # A pause splits one turn into several final transcripts; the question is all of them.
         heard = self.session.history.copy()
-        heard.add_message(role="user", content=event.transcript)
+        heard.add_message(role="user", content=" ".join([*self._segments, event.transcript]))
+        if event.is_final:
+            self._segments.append(event.transcript)
         if utterance := last_utterance(heard):
             self._rewriter.prime(utterance.text, utterance.history)
+
+    def _forget_segments(self, event: ConversationItemAddedEvent) -> None:
+        if event.item.type == "message" and event.item.role == "user":
+            self._segments.clear()
 
     async def llm_node(
         self,

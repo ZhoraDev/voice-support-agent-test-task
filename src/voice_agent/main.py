@@ -35,10 +35,12 @@ server.setup_fnc = prewarm
 async def support_call(ctx: JobContext) -> None:
     settings = Settings.from_env()
     session = create_session(settings)
-    complete = completer(inference.LLM(model=settings.llm_model))
-    agent = create_agent(settings, ctx.proc.userdata["retriever"], complete)
+    rewriter = inference.LLM(model=settings.llm_model)
+    agent = create_agent(settings, ctx.proc.userdata["retriever"], completer(rewriter))
     recording = settings.runs_dir / f"{datetime.now():%Y%m%d-%H%M%S}-{settings.workflow}.jsonl"
-    TurnRecorder(recording, agent.node_timings).attach(session)
+    recorder = TurnRecorder(recording, agent.node_timings)
+    recorder.include(rewriter)
+    recorder.attach(session)
     await session.start(agent, room=ctx.room, room_options=room_options())
 
 

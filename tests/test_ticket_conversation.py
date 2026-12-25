@@ -11,16 +11,25 @@ MODEL_SPOKE = "The model said this."
 
 
 class NoArticles:
+    def __init__(self) -> None:
+        self.searches = 0
+
     def search(self, question, rewritten):
+        self.searches += 1
         return []
 
 
 @pytest.fixture
-def agent():
+def articles():
+    return NoArticles()
+
+
+@pytest.fixture
+def agent(articles):
     async def no_title(system, user):
         return ""
 
-    return create_agent(Settings(), NoArticles(), no_title)
+    return create_agent(Settings(), articles, no_title)
 
 
 def said(session) -> list[str]:
@@ -80,9 +89,10 @@ async def test_yes_after_a_read_out_that_was_never_spoken_creates_nothing(agent)
         assert said(session)[-1].startswith("It is not submitted yet. The ticket says:")
 
 
-async def test_unknown_draft_is_left_to_the_model(agent):
+async def test_unknown_draft_is_left_to_the_model_without_a_second_search(agent, articles):
     async with AgentSession(llm=ScriptedLLM(SUBMIT, MODEL_SPOKE)) as session:
         await session.start(agent, capture_run=True)
         await session.run(user_input="Submit it")
 
         assert said(session)[-1] == MODEL_SPOKE
+        assert articles.searches == 1

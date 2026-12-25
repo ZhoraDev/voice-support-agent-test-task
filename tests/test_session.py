@@ -16,6 +16,7 @@ from voice_agent.session import (
     answer_text_once_audible,
     create_session,
     recorded_apology,
+    room_options,
     with_fallback,
 )
 
@@ -97,11 +98,23 @@ async def test_typed_message_is_answered_even_if_the_browser_never_listens():
     assert not call.room_io.subscribed_fut.cancelled()
 
 
-async def test_session_accepts_every_model_setting(monkeypatch):
+async def test_session_is_wired_for_outages_and_interruptions(monkeypatch):
     for name in ("LIVEKIT_API_KEY", "LIVEKIT_API_SECRET"):
         monkeypatch.setenv(name, "x" * 32)
 
+    spoken = []
+    monkeypatch.setattr(AgentSession, "say", lambda self, text, **_: spoken.append(text))
+
     session = create_session(Settings())
+    failure = SimpleNamespace(type="llm_error", recoverable=False, error=RuntimeError("down"))
+    session.emit("error", SimpleNamespace(error=failure))
 
     assert isinstance(session.llm, FallbackAdapter)
     assert session.stt.model == Settings().stt_model
+    assert session.conn_options is CONNECT_OPTIONS
+    assert session.interruption_detection == "adaptive"
+    assert spoken == [APOLOGY]
+
+
+def test_typed_messages_go_through_the_waiting_handler():
+    assert room_options().text_input.text_input_cb is answer_text_once_audible

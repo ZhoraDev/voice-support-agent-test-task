@@ -1,4 +1,5 @@
 import asyncio
+import threading
 
 import pytest
 from livekit.agents import AgentSession, UserInputTranscribedEvent
@@ -118,6 +119,49 @@ async def test_partial_transcript_starts_the_rewrite_early(make_agent, rewrites)
 
         await session.run(user_input="Can I get a refund?")
     assert len(rewrites.prompts) == 1
+
+
+async def test_early_rewrite_covers_a_question_with_a_pause(make_agent, rewrites):
+    async with AgentSession(llm=ScriptedLLM("Yes.", "You're welcome.")) as session:
+        await session.start(make_agent(), capture_run=True)
+        for text, is_final in (
+            ("I want to cancel my plan.", True),
+            ("Can I get my money", False),
+            ("Can I get my money back?", True),
+        ):
+            session.emit(
+                "user_input_transcribed",
+                UserInputTranscribedEvent(transcript=text, is_final=is_final),
+            )
+        await asyncio.sleep(0.01)
+        early = len(rewrites.prompts)
+        whole = "I want to cancel my plan. Can I get my money back?"
+        assert rewrites.prompts[-1].endswith(f"Customer: {whole}")
+
+        await session.run(user_input=whole)
+        assert len(rewrites.prompts) == early
+
+        session.emit(
+            "user_input_transcribed",
+            UserInputTranscribedEvent(transcript="Thanks for the help", is_final=False),
+        )
+        await asyncio.sleep(0.01)
+        assert rewrites.prompts[-1].endswith("Customer: Thanks for the help")
+
+
+async def test_search_does_not_block_the_audio(make_agent):
+    threads = []
+
+    class SlowRetriever:
+        def search(self, question, rewritten):
+            threads.append(threading.current_thread())
+            return []
+
+    async with AgentSession(llm=ScriptedLLM("Sorry.")) as session:
+        await session.start(make_agent(SlowRetriever()), capture_run=True)
+        await session.run(user_input="Can I get a refund?")
+
+    assert threads != [threading.main_thread()]
 
 
 async def test_slow_rewrite_does_not_cost_the_documentation(make_agent, rewrites):

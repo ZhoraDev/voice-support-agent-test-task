@@ -65,10 +65,12 @@ def render(rows: list[Row]) -> str:
     for name, (count, p50, p95) in summarize(rows).items():
         lines.append(f"{name:34}{count:4}{p50:8.2f}{p95:8.2f}")
     # Rows hold the running total of a call, so the last one is the whole call.
-    costs = {row["call"]: row["cost_usd"] for row in rows if row.get("cost_usd")}
+    totals = {row["call"]: row["cost_usd"] for row in rows if "cost_usd" in row}
+    costs = [cost for cost in totals.values() if cost is not None]
     if costs:
-        average = float(np.mean(list(costs.values())))
-        lines.append(f"${average:.3f} per call on average, {len(costs)} calls")
+        lines.append(f"${np.mean(costs):.3f} per call on average, {len(costs)} calls")
+    if unknown := len(totals) - len(costs):
+        lines[-1] += f", {unknown} with an unknown price"
     return "\n".join(lines)
 
 
