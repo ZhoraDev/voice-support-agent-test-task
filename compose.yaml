@@ -7,6 +7,9 @@ x-app: &app
 services:
   agent:
     <<: *app
+    environment:
+      # An address from .env.local is for runs without Docker. compose.qdrant.yaml sets its own.
+      QDRANT_URL: ""
     volumes: [runs:/app/runs]
     healthcheck:
       test: [CMD, python, -c, "import urllib.request as r; r.urlopen('http://localhost:8081')"]

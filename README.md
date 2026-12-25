@@ -67,7 +67,7 @@ The same search also runs on [Qdrant](https://qdrant.tech/), and one command swi
 docker compose -f compose.yaml -f compose.qdrant.yaml up --build
 ```
 
-The first start uploads the vectors, and <http://127.0.0.1:6333/dashboard> shows them. Without Docker, run Qdrant yourself and set `QDRANT_URL`. A database starts to pay off with a knowledge base hundreds of times larger, with articles that change all the time, or with a separate knowledge base for every customer.
+The first start uploads the vectors, and <http://127.0.0.1:6333/dashboard> shows them. Without Docker, run Qdrant yourself and set `QDRANT_URL`; Docker ignores that setting. A database starts to pay off with a knowledge base hundreds of times larger, with articles that change all the time, or with a separate knowledge base for every customer.
 
 Why Qdrant: it runs as one container without an account, and its Python client has an in-memory mode, so the tests need no server. With PostgreSQL already in place, pgvector would be the simpler choice.
 
@@ -79,7 +79,7 @@ Set these in `.env.local` and start the agent again.
 |---|---|---|
 | `WORKFLOW` | `default` | A file name from `workflows/` |
 | `CUSTOMER_ID` | `C-100` | The caller, for the support workflow |
-| `QDRANT_URL` | empty | Address of a Qdrant database. Empty keeps the vectors in memory |
+| `QDRANT_URL` | empty | Address of a Qdrant database, for runs without Docker. Empty keeps the vectors in memory |
 | `STT_MODEL`, `LLM_MODEL`, `TTS_MODEL` | see [config.py](src/voice_agent/config.py) | Any LiveKit Inference model |
 | `PORT` | `8090` | Port of the web page. With Docker, set it in the shell |
 
