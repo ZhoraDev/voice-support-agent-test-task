@@ -18,7 +18,9 @@ def load_retriever(kb_dir: Path, model_name: str, qdrant_url: str = "") -> Hybri
     if not qdrant_url:
         store = ArrayStore(articles, chunks, vectors)
     else:
-        client = QdrantClient(url=qdrant_url, timeout=2, check_compatibility=False)
+        # A cold database takes seconds to create a collection. During a call the workflow stops
+        # waiting much earlier.
+        client = QdrantClient(url=qdrant_url, timeout=30, check_compatibility=False)
         # Other articles or another model go to another collection, never into a mix of both.
         collection = f"articles-{fingerprint(chunks, model_name)[:12]}"
         try:

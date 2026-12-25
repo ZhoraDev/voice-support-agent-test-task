@@ -1,3 +1,8 @@
+import json
+import threading
+import time
+from http.server import BaseHTTPRequestHandler, HTTPServer
+
 import numpy as np
 import pytest
 from qdrant_client import QdrantClient
@@ -70,3 +75,37 @@ def test_unreachable_database_is_explained():
 
     with pytest.raises(ConnectionError, match="unset QDRANT_URL"):
         load_retriever(settings.kb_dir, settings.embedding_model, "http://127.0.0.1:9")
+
+
+def test_database_that_is_slow_to_start_is_waited_for():
+    class ColdQdrant(BaseHTTPRequestHandler):
+        def do_GET(self):
+            time.sleep(2.5)
+            self.answer({"exists": True})
+
+        def do_POST(self):
+            self.rfile.read(int(self.headers["Content-Length"]))
+            self.answer({"count": 10_000})
+
+        def answer(self, result):
+            body = json.dumps({"result": result, "status": "ok", "time": 0}).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *_):
+            pass
+
+    settings = Settings()
+    with HTTPServer(("127.0.0.1", 0), ColdQdrant) as server:
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        try:
+            load_retriever(
+                settings.kb_dir,
+                settings.embedding_model,
+                f"http://127.0.0.1:{server.server_port}",
+            )
+        finally:
+            server.shutdown()
