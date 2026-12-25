@@ -4,6 +4,7 @@ from dotenv import load_dotenv
 from livekit.agents import AgentServer, JobContext, JobProcess, cli, inference
 
 from voice_agent.assembly import check_workflow, completer, create_agent
+from voice_agent.claims import correct_false_claims
 from voice_agent.config import AGENT_NAME, Settings
 from voice_agent.metrics.recorder import TurnRecorder
 from voice_agent.retrieval.loading import load_retriever
@@ -41,6 +42,7 @@ async def support_call(ctx: JobContext) -> None:
     recorder = TurnRecorder(recording, agent.node_timings)
     recorder.include(rewriter)
     recorder.attach(session)
+    correct_false_claims(session, agent.tickets, settings.decision_model)
     await session.start(agent, room=ctx.room, room_options=room_options())
 
 

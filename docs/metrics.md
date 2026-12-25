@@ -88,6 +88,7 @@ Short probes, good enough to rule options out rather than to rank them.
 | Speech to text | AssemblyAI 3.7 Realtime Agent | Kept technical terms such as "CNAME". Deepgram Flux and Nova-3 finished about as fast but misheard it; they were tried without the list of terms, so this is not a fair ranking |
 | Text to speech | Fish S3 Pro, low latency mode | First sound after 0.17 s against 0.29 s in the standard mode, with no gaps in 8 replies, at under a third of the price of Sonic 3.6, which was slightly faster |
 | Embeddings | Granite Small R2, local | Best of the models tried on these articles, and a search takes about 20 ms on a laptop CPU |
+| False claim check | Microsoft Decision 1.1 | Told false claims ("your ticket is submitted") from ordinary sentences with a wide margin, and raised no false alarm on 183 real answers. Gemini Decision 2 was faster, 0.14 s against 0.22 s, but its scores nearly overlapped; GPT-6 Luna missed several claims |
 
 ## What measuring changed
 

@@ -90,6 +90,7 @@ src/voice_agent/
   main.py, session.py   entry point; models, turn-taking, outages
   agent.py              the agent: runs the workflow before every reply
   conversation.py       what the caller said, and what they heard
+  claims.py             corrects the model when it announces something that did not happen
   retrieval/            articles, index, hybrid search, query rewriting
   workflow/             YAML workflow: validation, runner, nodes
   tools/                tool registry, tickets, CRM and billing stand-ins

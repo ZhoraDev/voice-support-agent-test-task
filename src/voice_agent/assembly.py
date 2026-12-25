@@ -47,6 +47,7 @@ def create_agent(
     agent = SupportAgent(
         runner,
         rewriter,
+        desk,
         inputs={"customer_id": settings.customer_id},
         tools=as_function_tools(registry, [tool.name for tool in model_tools]),
     )

@@ -35,7 +35,7 @@ LiveKit Agents carries the audio and streams between the models. The project add
 
 **Give the model whole articles.** Keeping headings and numbered steps improved answers more than any change to search. For 247 articles a NumPy array is enough, so there is no vector database.
 
-**Code owns every action.** The model interprets what the caller wants. Code checks that they heard this exact draft and answered it, creates the ticket once, and speaks the result, because in testing the model announced a ticket that code had refused.
+**Code owns every action.** The model interprets what the caller wants. Code checks that they heard this exact draft and answered it, creates the ticket once, and speaks the result. If the model still announces something that did not happen, a small decision model notices and code corrects it aloud.
 
 **Plan for failure.** If the main model is silent for 1.5 seconds, a backup answers. If nothing works, a recording apologizes. A broken workflow node is cut off, and the reply says what could not be checked.
 
@@ -82,4 +82,4 @@ This graph covers **one turn**. A flow across several turns, such as "identify t
 ## Known limits
 
 - Nobody is authenticated: the customer ID is a setting. In production it must come from a login or a verified phone number, never from what the caller says.
-- The model could still claim an action without calling the tool. The instructions forbid it, but no code checks.
+- A false claim is corrected right after it is spoken, not before: checking first would delay every reply by about 0.2 s.

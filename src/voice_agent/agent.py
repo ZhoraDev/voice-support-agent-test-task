@@ -15,6 +15,7 @@ from livekit.agents import (
 
 from voice_agent.conversation import Utterance, insert_context, last_utterance
 from voice_agent.retrieval.rewrite import QueryRewriter
+from voice_agent.tools.tickets import TicketDesk
 from voice_agent.workflow.context import build_context
 from voice_agent.workflow.runner import TurnState, WorkflowRunner
 
@@ -56,10 +57,12 @@ class SupportAgent(Agent):
         self,
         runner: WorkflowRunner,
         rewriter: QueryRewriter,
+        tickets: TicketDesk,
         inputs: Mapping[str, Any] | None = None,
         tools: Sequence[llm.Tool] = (),
     ) -> None:
         super().__init__(instructions=INSTRUCTIONS, tools=list(tools))
+        self.tickets = tickets
         self._runner = runner
         self._rewriter = rewriter
         self._inputs = inputs or {}

@@ -7,6 +7,8 @@ from voice_agent.tools.registry import Tool, ToolFailure, ToolResult
 
 logger = logging.getLogger(__name__)
 
+NO_TICKET = "To be clear, no ticket has been submitted. Should I prepare one?"
+
 
 @dataclass
 class Draft:
@@ -17,6 +19,9 @@ class Draft:
 
     def read_out(self) -> str:
         return f"The ticket says: {self.subject}. {self.description} Should I submit it?"
+
+    def reminder(self) -> str:
+        return f"It is not submitted yet. {self.read_out()}"
 
 
 async def create_demo_ticket(draft: Draft) -> str:
@@ -64,9 +69,7 @@ class TicketDesk:
                 if draft.id != newest:
                     raise ToolFailure(f"{draft.id} was replaced by {newest}")
                 if not self._heard_and_answered(draft.read_out()):
-                    return ToolResult(
-                        {"submitted": False}, say=f"It is not submitted yet. {draft.read_out()}"
-                    )
+                    return ToolResult({"submitted": False}, say=draft.reminder())
                 try:
                     async with asyncio.timeout(4):
                         draft.ticket_id = await self._create(draft)
@@ -81,6 +84,15 @@ class TicketDesk:
             {"submitted": True, "ticket_id": draft.ticket_id},
             say=f"Done, your ticket is submitted. The ticket number is {draft.ticket_id}.",
         )
+
+    def denial(self) -> str | None:
+        """What to say if the model announces a ticket now, or None if that would be true."""
+        if not self._drafts:
+            return NO_TICKET
+        newest = next(reversed(self._drafts.values()))
+        if newest.ticket_id or self._submitting.locked():
+            return None
+        return newest.reminder()
 
     def tools(self) -> list[Tool]:
         return [

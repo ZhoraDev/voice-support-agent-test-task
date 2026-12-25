@@ -66,6 +66,22 @@ class _ScriptedStream(llm.LLMStream):
         self._event_ch.send_nowait(llm.ChatChunk(id="scripted", delta=delta))
 
 
+class ClaimSpotter(llm.DecisionModel):
+    """Reports a claim with certainty when the message contains the phrase given for it."""
+
+    def __init__(self, **phrases: str) -> None:
+        super().__init__(capabilities=llm.DecisionCapabilities(decision_kinds=["probability"]))
+        self._phrases = phrases
+        self.checked: list[str] = []
+
+    async def _evaluate_impl(self, *, input: str, decisions, **_: Any) -> llm.DecisionResponse:
+        self.checked.append(input)
+        found = {name: self._phrases.get(name, "\0") in input for name in decisions}
+        return llm.DecisionResponse(
+            results={name: llm.ProbabilityResult(value=float(hit)) for name, hit in found.items()}
+        )
+
+
 def texts(chat_ctx: llm.ChatContext, role: str) -> list[str]:
     return [
         item.text_content or ""
