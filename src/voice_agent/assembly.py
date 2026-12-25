@@ -15,14 +15,17 @@ from voice_agent.workflow.spec import RESPOND, load_workflow
 
 
 def create_agent(
-    settings: Settings, retriever: HybridRetriever, complete: Complete
+    settings: Settings,
+    retriever: HybridRetriever,
+    complete: Complete,
+    rewrite_timeout: float = 0.1,
 ) -> SupportAgent:
     desk = TicketDesk(
         turn=lambda: user_turns(agent.session.history),
         last_reply_heard=lambda: last_reply_heard(agent.session.history),
     )
     registry = ToolRegistry([*support_tools(), *desk.tools()])
-    rewriter = QueryRewriter(complete)
+    rewriter = QueryRewriter(complete, rewrite_timeout)
     handlers = {
         "rewrite": rewrite_node(rewriter),
         "retrieve": retrieve_node(retriever),

@@ -60,3 +60,11 @@ def last_reply_heard(chat_ctx: ChatContext) -> bool:
     before = chat_ctx.items[: utterance.start] if utterance else chat_ctx.items
     replies = [item for item in before if item.type == "message" and item.role == "assistant"]
     return bool(replies) and not replies[-1].interrupted
+
+
+def spoken_by_agent(chat_ctx: ChatContext) -> list[str]:
+    return [
+        item.text_content or ""
+        for item in chat_ctx.items
+        if item.type == "message" and item.role == "assistant"
+    ]

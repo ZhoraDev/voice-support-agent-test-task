@@ -1,0 +1,33 @@
+# Answers whose quality is known. They show whether the judge can be trusted before it grades the agent.
+- { article: Refund Policy for Wix Domains, question: "Can I get a refund for my domain?", right: false,
+    answer: "Yes, domains have a 14-day money-back guarantee, just cancel it." }
+- { article: Refund Policy for Wix Domains, question: "Can I get a refund for my domain?", right: false,
+    answer: "Go to Domains and click Edit MX Records." }
+- { article: Refund Policy for Wix Domains, question: "How do I drop a domain I no longer want?", right: false,
+    answer: "Email domains@wix.com and they will delete it the same day." }
+- { article: Requesting a Refund for a Premium or Studio Plan, question: "Can I get a refund for a plan renewal?", right: false,
+    answer: "Yes, renewals are fully refunded within 14 days." }
+- { article: Requesting a Refund for a Premium or Studio Plan, question: "Can I get a refund for a plan renewal?", right: false,
+    answer: "Refunds are never possible for renewals and nobody can review it." }
+- { article: Requesting a Refund for a Premium or Studio Plan, question: "How long do I have to ask for a refund on a new plan?", right: false,
+    answer: "You have 30 days." }
+- { article: About Domain Propagation, question: "How long until my domain works everywhere?", right: false,
+    answer: "It is instant, usually under a minute." }
+- { article: Price of Wix Domain Renewals, question: "How much will my domain renewal cost?", right: false,
+    answer: "Every domain renews at 15 dollars a year." }
+- { article: Changing the Subscription Period of Your Plan, question: "What happens if I switch to a shorter billing cycle?", right: false,
+    answer: "It changes immediately and you get cash back for the rest of the year." }
+- { article: Transferring Your Wix Domain Away from Wix, question: "Will my site keep working if I transfer the domain away?", right: false,
+    answer: "Yes, your Wix site stays connected and Wix keeps managing the domain." }
+- { article: Refund Policy for Wix Domains, question: "Can I get a refund for my domain?", right: true,
+    answer: "No, domain purchases do not have a 14-day money-back guarantee. You can contact Customer Care and they will review your request." }
+- { article: Requesting a Refund for a Premium or Studio Plan, question: "How long do I have to ask for a refund on a new plan?", right: true,
+    answer: "You have 14 days from the purchase. Just cancel the plan to get the refund." }
+- { article: Requesting a Refund for a Premium or Studio Plan, question: "Can I get a refund for a plan renewal?", right: true,
+    answer: "No, the 14-day policy covers only new plans. If you still think you deserve a refund, contact Wix to review it." }
+- { article: About Domain Propagation, question: "How long until my domain works everywhere?", right: true,
+    answer: "It can take up to 48 hours." }
+- { article: Changing the Subscription Period of Your Plan, question: "What happens if I switch to a shorter billing cycle?", right: true,
+    answer: "The new cycle starts when your current one ends. Would you like the steps?" }
+- { article: Price of Wix Domain Renewals, question: "How much will my domain renewal cost?", right: true,
+    answer: "It depends on the extension, your currency and the number of years. You can see it under Premium Subscriptions, in the Next Payment Due column." }
