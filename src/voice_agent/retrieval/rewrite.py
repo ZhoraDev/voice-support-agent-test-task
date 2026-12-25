@@ -26,7 +26,7 @@ class QueryRewriter:
     If it is not ready within `timeout` seconds, the previous question stands in for it.
     """
 
-    def __init__(self, complete: Complete, timeout: float = 0.1) -> None:
+    def __init__(self, complete: Complete, timeout: float = 0.25) -> None:
         self._complete = complete
         self._timeout = timeout
         self._tasks: dict[Key, asyncio.Task[str | None]] = {}

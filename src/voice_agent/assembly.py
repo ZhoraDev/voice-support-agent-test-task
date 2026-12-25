@@ -30,7 +30,7 @@ def create_agent(
     settings: Settings,
     retriever: HybridRetriever,
     complete: Complete,
-    rewrite_timeout: float = 0.1,
+    rewrite_timeout: float = 0.25,
 ) -> SupportAgent:
     desk = TicketDesk(lambda read_out: heard_and_answered(agent.session.history, read_out))
     graph_tools, model_tools = support_tools(), desk.tools()
