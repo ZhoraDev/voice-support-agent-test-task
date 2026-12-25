@@ -1,5 +1,6 @@
 name: default
-start: retrieve
+start: rewrite
 nodes:
+  rewrite: { type: rewrite, next: retrieve }
   retrieve: { type: retrieve, next: respond }
   respond: { type: respond }

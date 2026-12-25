@@ -1,13 +1,54 @@
-from livekit.agents import AgentSession
+import asyncio
 
-from tests.fakes import ScriptedLLM, texts
+import pytest
+from livekit.agents import AgentSession, UserInputTranscribedEvent
+
+from tests.fakes import KeywordEmbedder, ScriptedLLM, context_before_question, texts
 from voice_agent.agent import SupportAgent
+from voice_agent.assembly import create_agent
+from voice_agent.config import Settings
+from voice_agent.retrieval.chunks import Article, split_articles
+from voice_agent.retrieval.search import HybridRetriever
+
+ARTICLES = [
+    Article("domain", "https://example.com/domain", "Domain Refunds", "Domains are final sale."),
+    Article("plan", "https://example.com/plan", "Plan Refunds", "Plans: refund within 14 days."),
+]
 
 
-async def test_agent_speaks_first_without_calling_the_model():
+class Rewrites:
+    """Records what the rewriter was asked and returns the last line as the title."""
+
+    def __init__(self) -> None:
+        self.prompts: list[str] = []
+
+    async def __call__(self, system: str, user: str) -> str:
+        self.prompts.append(user)
+        return user.splitlines()[-1]
+
+
+@pytest.fixture
+def rewrites():
+    return Rewrites()
+
+
+@pytest.fixture
+def make_agent(rewrites):
+    def make(retriever=None) -> SupportAgent:
+        if retriever is None:
+            embedder = KeywordEmbedder("domain", "plan", "refund")
+            chunks = split_articles(ARTICLES)
+            vectors = embedder.embed_documents([chunk.text for chunk in chunks])
+            retriever = HybridRetriever(ARTICLES, chunks, vectors, embedder)
+        return create_agent(Settings(), retriever, complete=rewrites)
+
+    return make
+
+
+async def test_agent_speaks_first_without_calling_the_model(make_agent):
     llm = ScriptedLLM()
     async with AgentSession(llm=llm) as session:
-        result = await session.start(SupportAgent(), capture_run=True)
+        result = await session.start(make_agent(), capture_run=True)
 
         result.expect.next_event().is_agent_handoff(new_agent_type=SupportAgent)
         result.expect.next_event().is_message(role="assistant")
@@ -15,12 +56,68 @@ async def test_agent_speaks_first_without_calling_the_model():
     assert llm.requests == []
 
 
-async def test_second_turn_sees_the_first():
-    llm = ScriptedLLM("Sure, what happened?", "Got it.")
+async def test_model_gets_documentation_that_history_does_not_keep(make_agent):
+    llm = ScriptedLLM("No, domains are final.", "You're welcome.")
     async with AgentSession(llm=llm) as session:
-        await session.start(SupportAgent())
-        await session.run(user_input="My domain is not connected")
-        await session.run(user_input="It started on Monday")
+        await session.start(make_agent(), capture_run=True)
+        await session.run(user_input="Can I get a refund for my domain?")
+        await session.run(user_input="Thanks for the help")
 
-    assert texts(llm.requests[1], "user") == ["My domain is not connected", "It started on Monday"]
-    assert "Sure, what happened?" in texts(llm.requests[1], "assistant")
+        assert "Domains are final sale." in context_before_question(llm.requests[0])
+        assert not any("final sale" in text for text in texts(session.history, "system"))
+    assert "Can I get a refund for my domain?" in texts(llm.requests[1], "user")
+
+
+async def test_follow_up_is_rewritten_with_the_conversation(make_agent, rewrites):
+    async with AgentSession(llm=ScriptedLLM("No, that is final.", "Yes, 14 days.")) as session:
+        await session.start(make_agent(), capture_run=True)
+        await session.run(user_input="Can I get a refund for my domain?")
+        await session.run(user_input="And for my plan?")
+
+    assert rewrites.prompts[-1].splitlines()[-3:] == [
+        "Customer: Can I get a refund for my domain?",
+        "Agent: No, that is final.",
+        "Customer: And for my plan?",
+    ]
+
+
+async def test_messages_split_by_a_pause_are_answered_together(make_agent, rewrites):
+    llm = ScriptedLLM("Yes, within 14 days.")
+    async with AgentSession(llm=llm) as session:
+        agent = make_agent()
+        await session.start(agent, capture_run=True)
+        chat_ctx = session.history.copy()
+        chat_ctx.add_message(role="user", content="Not my domain, my plan.")
+        await agent.update_chat_ctx(chat_ctx)
+        await session.run(user_input="Can I get a refund?")
+
+    assert texts(llm.requests[0], "user") == ["Not my domain, my plan. Can I get a refund?"]
+    assert rewrites.prompts[-1].endswith("Customer: Not my domain, my plan. Can I get a refund?")
+
+
+async def test_partial_transcript_starts_the_rewrite_early(make_agent, rewrites):
+    async with AgentSession(llm=ScriptedLLM("Yes.")) as session:
+        await session.start(make_agent(), capture_run=True)
+        session.emit(
+            "user_input_transcribed",
+            UserInputTranscribedEvent(transcript="can I get a refund", is_final=False),
+        )
+        await asyncio.sleep(0.01)
+        assert len(rewrites.prompts) == 1
+
+        await session.run(user_input="Can I get a refund?")
+    assert len(rewrites.prompts) == 1
+
+
+async def test_search_failure_is_admitted_instead_of_ending_the_call(make_agent):
+    class BrokenRetriever:
+        def search(self, question, rewritten):
+            raise OSError("index is gone")
+
+    llm = ScriptedLLM("Sorry, I can't look that up right now.")
+    async with AgentSession(llm=llm) as session:
+        await session.start(make_agent(BrokenRetriever()), capture_run=True)
+        result = await session.run(user_input="Can I get a refund?")
+        result.expect.contains_message(role="assistant")
+
+    assert "could not be checked: retrieve" in context_before_question(llm.requests[0])

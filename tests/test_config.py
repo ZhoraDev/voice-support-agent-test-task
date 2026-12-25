@@ -5,7 +5,7 @@ from voice_agent.config import Settings
 
 @pytest.fixture(autouse=True)
 def clean_env(monkeypatch):
-    for name in ("STT_MODEL", "LLM_MODEL", "TTS_MODEL"):
+    for name in ("STT_MODEL", "LLM_MODEL", "TTS_MODEL", "WORKFLOW"):
         monkeypatch.delenv(name, raising=False)
 
 

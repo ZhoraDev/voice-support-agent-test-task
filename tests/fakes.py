@@ -61,3 +61,12 @@ class KeywordEmbedder:
 
     def embed_documents(self, texts: list[str]) -> np.ndarray:
         return np.stack([self.embed_query(text) for text in texts])
+
+
+def context_before_question(chat_ctx: llm.ChatContext) -> str:
+    last_user = max(
+        i for i, item in enumerate(chat_ctx.items) if item.type == "message" and item.role == "user"
+    )
+    context = chat_ctx.items[last_user - 1]
+    assert context.type == "message" and context.role == "system"
+    return context.text_content or ""

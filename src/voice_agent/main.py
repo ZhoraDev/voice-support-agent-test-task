@@ -1,16 +1,36 @@
 import logging
 
 from dotenv import load_dotenv
-from livekit.agents import AgentServer, AgentSession, ErrorEvent, JobContext, cli, inference
+from livekit.agents import (
+    AgentServer,
+    AgentSession,
+    ErrorEvent,
+    JobContext,
+    JobProcess,
+    cli,
+    inference,
+)
 
-from voice_agent.agent import SupportAgent
+from voice_agent.assembly import completer, create_agent
 from voice_agent.config import Settings
 from voice_agent.errors import describe_error
+from voice_agent.retrieval.loading import load_retriever
 
 load_dotenv(".env.local")
 
 logger = logging.getLogger("voice_agent")
-server = AgentServer()
+# Every idle process holds its own copy of the embedding model.
+server = AgentServer(num_idle_processes=1)
+
+
+def prewarm(process: JobProcess) -> None:
+    settings = Settings.from_env()
+    retriever = load_retriever(settings.kb_dir, settings.embedding_model)
+    retriever.search("warm up")
+    process.userdata["retriever"] = retriever
+
+
+server.setup_fnc = prewarm
 
 
 def create_session(settings: Settings) -> AgentSession:
@@ -37,14 +57,17 @@ def create_session(settings: Settings) -> AgentSession:
 
 @server.rtc_session(agent_name="voice-support-agent")
 async def support_call(ctx: JobContext) -> None:
-    session = create_session(Settings.from_env())
+    settings = Settings.from_env()
+    session = create_session(settings)
 
     @session.on("error")
     def explain_error(event: ErrorEvent) -> None:
         if message := describe_error(event.error.error):
             logger.error(message)
 
-    await session.start(SupportAgent(), room=ctx.room)
+    complete = completer(inference.LLM(model=settings.llm_model))
+    agent = create_agent(settings, ctx.proc.userdata["retriever"], complete)
+    await session.start(agent, room=ctx.room)
 
 
 if __name__ == "__main__":

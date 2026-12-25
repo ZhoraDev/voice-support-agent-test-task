@@ -13,7 +13,9 @@ class Settings:
     tts_model: str = "fishaudio/s3-pro"
     tts_voice: str = "fa4c9eb3dccc4806b382b40d61c6b10a"
     embedding_model: str = "ibm-granite/granite-embedding-small-english-r2"
+    workflow: str = "default"
     kb_dir: Path = _ROOT / "kb"
+    workflows_dir: Path = _ROOT / "workflows"
     keyterms: tuple[str, ...] = (
         "Wix",
         "Premium plan",
@@ -29,7 +31,7 @@ class Settings:
     def from_env(cls) -> Self:
         overrides = {
             field: value
-            for field in ("stt_model", "llm_model", "tts_model")
+            for field in ("stt_model", "llm_model", "tts_model", "workflow")
             if (value := os.getenv(field.upper(), "").strip())
         }
         return cls(**overrides)
