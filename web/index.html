@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Voice support demo</title>
+    <link rel="icon" href="data:,">
+    <link rel="stylesheet" href="/static/style.css">
+    <script
+      src="https://cdn.jsdelivr.net/npm/livekit-client@2.26.3/dist/livekit-client.umd.min.js"
+      integrity="sha384-aX65yraO8QS/oFwfZYrwxwYQNOd5fnZLlEeTht+DzWet1pPZsczbP7Ha9FaRWYnY"
+      crossorigin="anonymous"
+      defer
+    ></script>
+    <script src="/static/app.js" defer></script>
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>Voice support demo</h1>
+        <p>Ask about Wix plans, billing and domains. Unofficial, not affiliated with Wix.</p>
+      </header>
+      <ol id="messages" aria-live="polite"></ol>
+      <p id="status" role="status">Press Talk or type a question.</p>
+      <form id="composer">
+        <button id="talk" type="button" aria-pressed="false">Talk</button>
+        <input id="text" aria-label="Your question" placeholder="Type a question" autocomplete="off">
+        <button type="submit">Send</button>
+      </form>
+    </main>
+  </body>
+</html>

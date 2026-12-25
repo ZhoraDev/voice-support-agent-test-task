@@ -3,6 +3,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Self
 
+AGENT_NAME = "voice-support-agent"
+
 _ROOT = Path(__file__).parents[2]
 
 
@@ -20,6 +22,7 @@ class Settings:
     kb_dir: Path = _ROOT / "kb"
     workflows_dir: Path = _ROOT / "workflows"
     runs_dir: Path = _ROOT / "runs"
+    web_dir: Path = _ROOT / "web"
     keyterms: tuple[str, ...] = (
         "Wix",
         "Premium plan",

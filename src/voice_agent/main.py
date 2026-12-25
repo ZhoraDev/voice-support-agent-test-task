@@ -4,7 +4,7 @@ from dotenv import load_dotenv
 from livekit.agents import AgentServer, JobContext, JobProcess, cli, inference
 
 from voice_agent.assembly import completer, create_agent
-from voice_agent.config import Settings
+from voice_agent.config import AGENT_NAME, Settings
 from voice_agent.metrics.recorder import TurnRecorder
 from voice_agent.retrieval.loading import load_retriever
 from voice_agent.session import create_session
@@ -25,7 +25,7 @@ def prewarm(process: JobProcess) -> None:
 server.setup_fnc = prewarm
 
 
-@server.rtc_session(agent_name="voice-support-agent")
+@server.rtc_session(agent_name=AGENT_NAME)
 async def support_call(ctx: JobContext) -> None:
     settings = Settings.from_env()
     session = create_session(settings)
