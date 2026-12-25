@@ -26,6 +26,14 @@ def test_vector_database_is_off_until_its_address_is_set(monkeypatch):
     assert Settings.from_env().qdrant_url == "http://localhost:6333"
 
 
+def test_voice_belongs_to_the_default_speech_model(monkeypatch):
+    monkeypatch.setenv("TTS_MODEL", Settings().tts_model)
+    assert Settings.from_env().tts_voice == Settings().tts_voice
+
+    monkeypatch.setenv("TTS_MODEL", "cartesia/sonic-3.6")
+    assert Settings.from_env().tts_voice == ""
+
+
 def test_blank_variable_keeps_the_default(monkeypatch):
     monkeypatch.setenv("TTS_MODEL", "  ")
 

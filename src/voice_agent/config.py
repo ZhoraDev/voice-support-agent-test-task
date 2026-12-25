@@ -15,6 +15,7 @@ class Settings:
     llm_model: str = "google/gemma-4-31b-it"
     backup_llm_model: str = "openai/gpt-6-luna"
     tts_model: str = "fishaudio/s3-pro"
+    # A voice of the model above. Empty: the default voice of whatever model is used.
     tts_voice: str = "fa4c9eb3dccc4806b382b40d61c6b10a"
     decision_model: str = "microsoft/decision-1"
     embedding_model: str = "ibm-granite/granite-embedding-small-english-r2"
@@ -51,4 +52,6 @@ class Settings:
             )
             if (value := os.getenv(field.upper(), "").strip())
         }
+        if overrides.get("tts_model", cls.tts_model) != cls.tts_model:
+            overrides["tts_voice"] = ""
         return cls(**overrides)

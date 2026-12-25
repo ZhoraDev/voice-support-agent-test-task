@@ -5,6 +5,7 @@ from pathlib import Path
 
 from livekit import rtc
 from livekit.agents import (
+    NOT_GIVEN,
     AgentSession,
     APIConnectOptions,
     ErrorEvent,
@@ -56,7 +57,7 @@ def create_session(settings: Settings) -> AgentSession:
         llm=with_fallback(models),
         tts=inference.TTS(
             model=settings.tts_model,
-            voice=settings.tts_voice,
+            voice=settings.tts_voice or NOT_GIVEN,
             language="en",
             extra_kwargs={"latency": "low"},
         ),
